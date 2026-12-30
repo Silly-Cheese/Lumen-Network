@@ -83,29 +83,38 @@ npx.cmd -y firebase-tools@latest functions:list --project lumen-network-cb42e
 
 Check that the 16 exported callable Functions appear in the intended project/region. Check Firestore → Rules and Indexes for the deployed rules and index status. If a query reports a missing index in the actual project, inspect the exact query/index requirement; update the checked-in index configuration and deploy it after review. The Firestore emulator is not a production index validator.
 
-## 4. Bootstrap the first Executive Administrator
+## 4. Bootstrap the first Executive Administrator from PowerShell
 
-This is the sole manual first-account grant. Do not create a public admin registration form or self-editable roles.
+This is the sole initial account grant. The local-only script creates both the account and its executive appointment in a single transaction, plus a one-time marker. It cannot be run from a website, does not relax any Firestore rules, and refuses to overwrite a prior or partially provisioned Network. It needs Google Cloud IAM access independently of Firebase Auth.
 
-1. Firebase Console → Authentication → Users → Add user. Use **your actual administrative email address** and a strong random temporary password. Copy the exact UID. Do not record the password in GitHub or Firestore.
-2. Firestore → Data → Start collection, collection ID `networkAccounts`. Create a document whose ID is the exact Auth UID. Add these fields:
+1. In [Firebase Authentication → Users](https://console.firebase.google.com/project/lumen-network-cb42e/authentication/users), add **your actual administrative email address** with a strong temporary password. Copy the exact UID from that enabled account. Do not record its password in GitHub or Firestore.
+2. Install the [Google Cloud CLI for Windows](https://cloud.google.com/sdk/docs/install-sdk) if `gcloud` is not already available. Use the **authorized project administrator's** Google account. Firebase CLI login and Google Cloud Application Default Credentials are separate.
+3. From the repository root in PowerShell, after deploying restrictive rules and verifying the default Firestore database:
 
-| Field | Type | Value |
-|---|---|---|
-| displayName | string | Your administrator name |
-| status | string | active |
+```powershell
+npm.cmd --prefix functions install
+if ($LASTEXITCODE -ne 0) { throw "Functions dependencies failed." }
+gcloud auth application-default login --project=lumen-network-cb42e
+if ($LASTEXITCODE -ne 0) { throw "Google Cloud authentication failed." }
+node scripts/bootstrap-admin.mjs
+if ($LASTEXITCODE -ne 0) { throw "Administrator bootstrap stopped." }
+```
 
-3. Within the UID document, start subcollection `appointments`. Create document ID `executive-admin` with these fields:
+The script asks for the UID and display name, then requires you to compare and re-enter the UID and type `BOOTSTRAP`. The script **does not look up the UID in Authentication** (standard Google Cloud user ADC supports Firestore but the Firebase Auth Admin SDK has an additional OAuth-client requirement). The console confirmation is therefore essential. It leaves the Auth account and its verification status unchanged. It creates these server-side Firestore records:
 
-| Field | Type | Value |
-|---|---|---|
-| role | string | executive_admin |
-| scopeType | string | network |
-| scopeId | string | network |
-| scopeLabel | string | Lumen Network |
-| status | string | active |
+- `networkAccounts/{UID}`: displayName, status = active, createdAt.
+- `networkAccounts/{UID}/appointments/executive-admin`: role = executive_admin, scopeType = network, scopeId = network, scopeLabel = Lumen Network, status = active, createdAt.
+- `networkSettings/initialExecutiveBootstrap`: the UID and timestamp, a server-only one-time marker.
 
-4. Once the Pages site is live, go to the portal and use Forgot password to establish a private password; sign in and request the verification email. Verify your email, then select "I've verified my email." Use individual credentials and don't share the administrator account. Only the executive bootstrap is manually provisioned; use Invitations to assign the Director, district and chapter roles.
+If the existing account already has the exact active executive appointment, the script reports that and makes no changes. If another account or incomplete provisioning exists, it stops. It is not a recovery, account-deletion or administrator-reassignment tool. Do not delete the marker to bypass this guard.
+
+When finished, revoke the local ADC session if you no longer need it:
+
+```powershell
+gcloud auth application-default revoke
+```
+
+Once Pages is live, use the portal's Forgot password option if needed, sign in, request the verification email and verify it. Select "I've verified my email." No other person should use your administrator account; provision subsequent leaders through Invitations.
 
 To immediately revoke operational access for a user, set the specific `networkAccounts/{uid}.status` to `suspended` (not the entire database rules), release their canonical appointments using authorized portal roles, and disable/revoke the Auth account as appropriate. A suspended account can read only its own status to show an access message; server operations and appointment reads are denied. Do not suspend the only administrator without a recovery plan. There is no self-service role escalation.
 

@@ -4,10 +4,11 @@ import {test,after} from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
 import {randomUUID} from "node:crypto";
+import {bootstrapExecutive} from "../scripts/bootstrap-admin-core.mjs";
 const projectId="demo-lumen-network",authHost=process.env.FIREBASE_AUTH_EMULATOR_HOST,firestoreHost=process.env.FIRESTORE_EMULATOR_HOST;
 assert.match(authHost||"",/^127\.0\.0\.1:\d+$/);assert.match(firestoreHost||"",/^127\.0\.0\.1:\d+$/);
 const require=createRequire(new URL("../functions/package.json",import.meta.url));
-const {initializeApp,deleteApp}=require("firebase-admin/app"),{getFirestore}=require("firebase-admin/firestore"),{getAuth}=require("firebase-admin/auth");
+const {initializeApp,deleteApp}=require("firebase-admin/app"),{getFirestore,FieldValue}=require("firebase-admin/firestore"),{getAuth}=require("firebase-admin/auth");
 const adminApp=initializeApp({projectId},"release-check-"+randomUUID()),db=getFirestore(adminApp),auth=getAuth(adminApp);
 const api="http://127.0.0.1:5001/"+projectId+"/us-central1/";
 const password="DemoOnly-"+randomUUID(),users=[];
@@ -36,8 +37,12 @@ after(async()=>{
 });
 test("cross-module callable integration: actual Firestore transactions, auth, scopes and public privacy", {timeout:240000},async()=>{
  const admin=await seedUser("Admin"),dr=await seedUser("DR"),faculty=await seedUser("Faculty"),student=await seedUser("Student"),outsider=await seedUser("Outsider"),unverified=await seedUser("Unverified",false);
- await db.doc("networkAccounts/"+admin.uid).set({status:"active",displayName:"Admin"});
- await db.doc("networkAccounts/"+admin.uid+"/appointments/"+adminAid).set({role:"executive_admin",scopeType:"network",scopeId:"network",scopeLabel:"Network",status:"active"});
+ const bootInput={uid:admin.uid,displayName:"Admin"};
+ const ts=()=>FieldValue.serverTimestamp();
+ assert.equal(await bootstrapExecutive(db,bootInput,ts),"created");
+ assert.equal(await bootstrapExecutive(db,bootInput,ts),"already-complete");
+ await assert.rejects(bootstrapExecutive(db,{uid:outsider.uid,displayName:"Outsider"},ts),/No records changed/);
+ assert.equal((await db.doc("networkAccounts/"+outsider.uid).get()).exists,false);
  const directory=actor=>call("networkDirectory",{appointmentId:adminAid,kind:"districts"},actor?.token);
  await reject(directory(null),"UNAUTHENTICATED");await reject(directory(outsider),"PERMISSION_DENIED");await reject(directory(unverified),"UNAUTHENTICATED");
  assert.ok(Array.isArray((await directory(admin)).items));

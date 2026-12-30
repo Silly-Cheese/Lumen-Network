@@ -46,28 +46,15 @@ Review Firebase's public client API key restrictions; the web configuration is n
 
 ### 2. Bootstrap the first administrator — no self-registration
 
-1. In Firebase Authentication → Users, add your administrator email with a strong temporary password. Copy the user's **UID**.
-2. In Cloud Firestore, create collection `networkAccounts`. Create a document with the exact UID as its ID.
-3. Add fields (all strings):
+Add your administrator in **Firebase Authentication → Users**, copy the exact UID, and use the local PowerShell workflow in [LAUNCH.md, section 4](LAUNCH.md#4-bootstrap-the-first-executive-administrator-from-powershell). After signing in to Google Cloud CLI Application Default Credentials, run:
 
-| Field | Value |
-| --- | --- |
-| `displayName` | Your name |
-| `status` | `active` |
+```powershell
+node scripts/bootstrap-admin.mjs
+```
 
-4. Inside this UID document, create subcollection `appointments`. Create a document with ID `executive-admin` and add five string fields:
+The one-time script creates the account document, active executive appointment, and private setup marker atomically; it refuses to overwrite existing or partially initialized accounts. Confirm the UID in the Authentication console: the script does not query Authentication and does not mark the email verified. No service-account key download or self-service administrative registration is required.
 
-| Field | Value |
-| --- | --- |
-| `role` | `executive_admin` |
-| `scopeType` | `network` |
-| `scopeId` | `network` |
-| `scopeLabel` | `Lumen Network` |
-| `status` | `active` |
-
-5. From the portal's sign-in screen, use Forgot password to choose a password, sign in, and verify your email before opening the workspace.
-
-Only bootstrap the executive administrator manually. After activation, use Invitations to appoint the Director of Chapter Operations, and the directory to invite/assign DRs. Invite chapter leaders through People & leadership. The protected server creates a Firebase Auth account when necessary and assigns a scoped appointment; direct client writes remain denied. Do not store passwords in Firestore. For a new account, request a setup email in Invitations; its recipient sets a password, signs in, and verifies their email. Existing verified accounts use their existing credentials.
+Once the portal is live, choose a private password and verify your email. After activation, use Invitations and People & leadership to provision everyone else. Do not store passwords in Firestore or GitHub.
 
 ### 3. GitHub Pages
 
@@ -352,3 +339,7 @@ Run `node --test tests/*.test.mjs` with the existing functions test script. Gene
 Run `npm test` and `npm run check` with Node 22 or newer (no npm installation is required for these two scripts). With the root and Functions dependencies installed, Java 25 and the Firebase CLI downloaded, `npm run test:emulator` targets only the disposable `demo-lumen-network` project via loopback. With Playwright Chromium installed, `npm run test:browser` runs the four local mocked browser workflows. These operations are not deployments. No production authentication credentials, live student records, or reCAPTCHA secrets belong in the repository or the tests.
 
 See [SECURITY_AUDIT.json](SECURITY_AUDIT.json) for the source review and remaining risks. No Academy integration is added in this generation: Network remains separate from Lumen Connect and its Academy to avoid unapproved cross-project identity or data sharing.
+
+### Deployment convenience update
+
+The local UID-based first-administrator bootstrap and three additional automated checks are now included. The dependency-free suite passes 58 tests. Actual Firestore transaction behavior is also covered in the callable integration test, which must still pass in the emulator before production launch.
