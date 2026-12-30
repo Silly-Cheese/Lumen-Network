@@ -1,6 +1,6 @@
 # Lumen Network
 
-Generation 5 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
+Generation 6 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
 
 ## What is implemented
 
@@ -18,7 +18,7 @@ Generation 2 adds server-backed directory management (not deployed yet):
 - Read-only scoped directory views for DR and chapter appointments.
 - Paginated directory lists, optimistic record versions, validation, archive safeguards, and audit entries.
 
-Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Generation 4 adds the linked Document Center, scoped submissions and review, meeting-minute records, and revision tracking. Generation 5 adds the Action Center, request threads and routing, announcements, and in-app notifications. Initiatives, school-held finances and impact tracking remain future generations. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
+Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Generation 4 adds the linked Document Center, scoped submissions and review, meeting-minute records, and revision tracking. Generation 5 adds the Action Center, request threads and routing, announcements, and in-app notifications. Generation 6 adds voluntary initiatives, aggregate impact portfolios, local financial ledgers and resource records. Public presence and establishment applications remain for Generation 7. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
 
 ## Activation steps — Generation 8 only (do not deploy yet)
 
@@ -131,7 +131,7 @@ The existing Firestore rules intentionally continue to deny direct client access
 3. Leadership appointments, invitation management, committees and membership registers — complete in code.
 4. Linked Document Center, bylaws, meeting minutes and revision tracking — complete in code.
 5. Service Request Center, Action Center, escalation and communications — complete in code.
-6. Initiatives, optional school-held contributions and impact records.
+6. Initiatives, optional school-held contributions and impact records — complete in code.
 7. Public Network presence, establishment applications and chapter discovery.
 8. Final integration, Academy/impact portfolio work as feasible, end-to-end validation, Firebase setup and deployment, and GitHub Pages activation.
 
@@ -238,3 +238,51 @@ The callable Functions `networkActions` and `networkManageActions` revalidate th
 ### Verification
 
 The Node suite now has 36 passing automated domain/service tests using the in-memory Firestore/role stand-ins. New tests exercise committee separation, liaison submission, central and district routing, transfer/revocation, stale mutations, handler assignments, thread history, announcement audience/retraction, per-appointment notification receipts, document-draft privacy, pagination and invalid inputs. Optional local mock browser smoke tests are in `tests/actions-browser-smoke.mjs` and `tests/documents-browser-smoke.mjs`; Chromium is unavailable in the current workspace, so they are not reported as passed. Generation 8 must test the actual Firebase instance, query/index availability, security rules, access, notification and browser behavior before collecting real records. No Firebase resources, email, rules, functions, indexes or hosting have been deployed.
+
+ 
+## Generation 6: Initiatives, school finances and impact portfolios
+
+### Initiative lifecycle
+
+- Central leadership can draft and publish Network-wide initiatives, and District Representatives can publish district-wide initiatives. Chapter liaisons can publish chapter-only projects or district collaborations. Committee officers draft their own committee projects; authorized liaisons handle publication and published project edits.
+- Initiative records include a title/category, optional committee, summary, optional dates and an optional online-document link. Drafts remain private to permitted origin personnel. Published program summaries and aggregate outcomes are visible to authorized operational oversight. Only appropriate non-confidential links should be included.
+- School liaisons opt their own chapters in. Publishing a chapter-origin initiative enrolls its originating chapter automatically (no individual member enrollment or dues requirement). General members may discover appropriate published opportunities and see aggregate results, but cannot enroll a chapter or modify records. Initiatives can be completed or cancelled; completed initiatives allow participating chapters to record their completed activities. Chapters can withdraw from an open initiative without deleting history, or rejoin if still eligible.
+- Network initiatives are available to all current chapters. District initiatives are available to chapters currently assigned to the sponsor district. A chapter's district collaboration is anchored to its district at publication; if the originating chapter transfers, new cross-district enrollments pause while existing chapters retain their own participation/history. A participating chapter that transfers retains its own participation and history. Former DRs lose chapter-specific portfolio access upon transfers.
+- Participation and impact are voluntary. No required service hours, imposed quotas, recurring reports, votes, elections, or membership renewals.
+
+### Impact and accomplishment portfolios
+
+A participating chapter can record activities with a title/date and optional aggregate volunteer participations, total volunteer minutes, estimated people served, local notes, and a restricted supporting link. Liaisons and the assigned committee officer can create, correct or void their chapter's activity records. Voiding removes the recorded outcome from totals but preserves history. Impact totals are transactionally maintained per chapter participation, initiative, and chapter portfolio. The optional metric counters distinguish **not recorded** from a recorded zero. Volunteer participations and estimated people served are event counts/estimates, not distinct individuals. Service time is aggregate volunteer minutes, not a requirement or individual time sheet.
+
+School personnel see their own detailed activity records; other authorized chapter accounts see aggregate participation. Network leadership may see chapter aggregate portfolios and initiative participation summaries; DRs may see chapter-level portfolios and participant summaries for chapters in their **current district**. Detailed activity notes and private supporting links never appear in district/Network portfolio or participant summaries. Initiative-wide totals are labeled combined results, not a district-only total.
+
+The portfolio overview shows chapter aggregate totals and links to each authorized chapter portfolio. Overview totals cover loaded chapters, with a clear partial-results label when more pages remain; chapter-specific portfolio totals include all its recorded activities, even if not all project rows are loaded. Project enrollments in the overview are chapter-project pair counts, not unique initiative counts. Portfolio records are internal, not publicly published.
+
+### School finances and resource records
+
+The School finances workspace is available only to the chapter's faculty representative, student representative, deputy representative and Finance & Development Officer. Neither a DR nor central leadership can read the school financial ledger, its totals, resource records or finance links through Network roles.
+
+- All monetary ledger entries use **USD integer cents**. The optional membership contribution is exactly **$2.00** per voluntary contribution. The school retains the full amount. A dues ledger entry records an aggregate contribution count and derives the amount server-side as count × 200 cents; no individual payer names or member payment status is collected. There is no billing, payment processing, enforcement, centralized fee or transfer to Lumen. Schools that do not collect contributions need not enter anything.
+- Record other school-held inflows (fundraising proceeds, allocations, opening balances and other inflows) and outflows (project supplies, event costs and other expenses). Each record has category, description, date, amount, optional local notes and a restricted supporting document link. Recorded net movement is inflows minus outflows, **not a verified bank balance or official accounting statement**. Corrections void an erroneous original entry and optionally record a replacement, rather than erasing historical entries. No personal payment credentials, bank details, or student information should be entered.
+- The resource log tracks quantities by item, unit, received/used direction, date, purpose and optional link/note. Noncash entries do not alter monetary totals. It records movements, not a verified inventory balance or monetary valuation.
+- Finance records never control a chapter member's access, eligibility, status or participation. No financial data is sent to external payment providers.
+
+### Server-only data model and authorization
+
+| Collection | Purpose |
+| --- | --- |
+| networkInitiatives/{initiativeId} | Origin, audience, draft/published state, project fields, version |
+| networkInitiativeMetrics/{initiativeId} | Aggregate activity and participation counts |
+| networkInitiativeParticipations/{participationId} | Unique chapter-project pair, enrollment status, per-participation totals |
+| networkInitiativeParticipations/{participationId}/impact/{activityId} | Chapter-private activity records and void history |
+| networkChapterImpact/{chapterId} | Aggregate chapter portfolio counts and amounts of service activity |
+| networkChapterFinances/{chapterId} | Local recorded money totals, voluntary contribution counts and resource record counts |
+| networkChapterFinances/{chapterId}/entries/{recordId} | School-only financial ledger, immutable original plus void state |
+| networkChapterFinances/{chapterId}/resources/{recordId} | School-only resource movement ledger |
+| networkAuditLogs/{id} | Actor, appointment, mutation and affected IDs; no financial amounts, student records, links or activity notes |
+
+New callable Functions `networkInitiatives`, `networkManageInitiatives`, `networkFinances` and `networkManageFinances` independently revalidate the verified account, canonical active appointment and relevant live scope. Server-derived scope fields select paginated lists; independent authorization is checked on every operation. The immutable chapter-project key, recorded/versioned activity changes, transactionally maintained metrics, and original-entry void workflow prevent double enrollment or double-counting from stale edits. Existing client Firestore rules still deny direct access to all new paths.
+
+### Verification
+
+The Node suite now has 45 passing automated domain/service tests with in-memory Firestore/role stand-ins; Generation 6 tests cover chapter/district/Network initiatives, draft and committee privacy, opt-in/withdrawal/rejoin, district transfers, optional metrics, correction/void reconciliation, school financial isolation and exact $2 contribution calculations, resource tracking, and scoped pagination. The optional `tests/programs-browser-smoke.mjs` is prepared for browser validation alongside the earlier smoke scripts. Chromium remains unavailable in this environment, so these browser scripts are not claimed as passed. Generation 8 must validate the real Firebase project, security rules, query/index behavior, role scopes, browser interaction, and authentic operational integration before any actual records are collected. No rules, Functions, indexes, hosting, payments, or other cloud resources were deployed in this generation.

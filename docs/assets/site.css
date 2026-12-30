@@ -78,3 +78,26 @@
 #action-audience-target{display:grid;gap:8px}
 @media(max-width:780px){.action-filters{grid-template-columns:1fr 1fr}.action-filters .directory-search{grid-column:1/-1}}
 @media(max-width:640px){.action-table{min-width:690px}.action-feed-row{align-items:flex-start;flex-direction:column;padding:12px}.action-feed-buttons{justify-content:flex-start}.action-detail-summary{grid-template-columns:1fr 1fr;gap:8px}.action-dialog{width:calc(100vw - 22px)}.action-thread-meta{display:grid}.action-filters{gap:9px}.action-detail-body{padding:10px}}
+
+/* Generation 6: initiatives, portfolios and local financial records */
+.program-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin:12px 0}
+.program-stat{border:1px solid var(--line);background:#fff;border-radius:8px;padding:14px;display:grid;align-content:start;gap:5px;min-width:0}
+.program-stat small{font-size:11px;font-weight:650;color:var(--muted);line-height:1.35}
+.program-stat strong{display:block;font-size:clamp(16px,2vw,23px);line-height:1.17;letter-spacing:-.025em;color:var(--navy);overflow-wrap:anywhere}
+.program-stat span{font-size:11px;color:var(--muted);line-height:1.35}
+.program-filters{display:grid;grid-template-columns:minmax(180px,2fr) minmax(120px,1fr) minmax(120px,1fr);align-items:end;gap:12px;margin:18px 0 12px}
+.program-filters .directory-search{width:100%}
+.program-table td:first-child{min-width:100px}
+.program-table td:nth-child(2){min-width:145px}
+.program-table td:last-child{white-space:nowrap}
+.program-dialog{width:min(780px,calc(100vw - 28px))}
+.program-inflow{color:#1e6845;white-space:nowrap}
+.program-outflow{color:#973e39;white-space:nowrap}
+#program-amount-field{display:grid;gap:7px}
+#program-amount-field .people-privacy-note{margin:0}
+.program-dialog .directory-section .program-stats{margin-top:8px}
+.program-dialog .program-stat{background:#f6f8fa}
+.program-dialog .program-stat strong{font-size:18px}
+@media(max-width:780px){.program-filters{grid-template-columns:1fr 1fr}.program-filters .directory-search{grid-column:1/-1}.program-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.program-table{min-width:690px}.program-stat{padding:11px}.program-stat strong{font-size:19px}.program-dialog{width:calc(100vw - 22px)}}
+@media(max-width:360px){.program-stats{grid-template-columns:1fr}}

@@ -1,11 +1,12 @@
 import { auth, db } from "./firebase.mjs";
 import { signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, onAuthStateChanged, signOut, reload, getIdToken } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { doc, collection, getDocFromServer, getDocsFromServer } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-import { activeAppointments, roleTitle, modulePlan } from "./appointments.mjs";
+import { activeAppointments, roleTitle } from "./appointments.mjs";
 import { createDirectoryController } from "./directory.mjs";
 import { createPeopleController, canViewInvitations } from "./people.mjs";
 import { createDocumentsController, canViewDocuments } from "./documents.mjs";
 import { createActionController, canViewRequests } from "./actions.mjs";
+import { createProgramsController, canViewFinances } from "./programs.mjs";
 
 const $ = (id) => document.getElementById(id);
 const screens = ["initial-state","login-screen","verification-screen","access-screen"];
@@ -15,6 +16,7 @@ const directoryController = createDirectoryController({container: $("portal-cont
 const peopleController=createPeopleController({container:$("portal-content"),dialog:$("people-dialog"),activeAppointment:()=>active(),navigate:(page,context)=>navigate(page,context)});
 const documentsController=createDocumentsController({container:$("portal-content"),dialog:$("document-dialog"),activeAppointment:()=>active()});
 const actionController=createActionController({container:$("portal-content"),dialog:$("action-dialog"),activeAppointment:()=>active(),navigate:(page,context)=>navigate(page,context)});
+const programsController=createProgramsController({container:$("portal-content"),dialog:$("program-dialog"),activeAppointment:()=>active(),navigate:(page,context)=>navigate(page,context)});
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function screen(id) {
   $("auth-shell").hidden = false;
@@ -28,7 +30,7 @@ function message(id, text, error = false) {
   el.classList.toggle("error", error);
 }
 function loading(text = "Checking your Network access…") {
-  directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel();
+  directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel(); programsController.cancel();
   screen("initial-state");
   $("initial-state").querySelector("p").textContent = text;
 }
@@ -46,14 +48,14 @@ function errorText(code) {
   }
 }
 function accessMessage(user, title, description) {
-  appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel();
+  appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel(); programsController.cancel();
   screen("access-screen");
   $("access-title").textContent = title;
   $("access-description").textContent = description;
   $("access-email").textContent = user.email || "Authenticated account";
 }
 function signedOut() {
-  appointments = []; selectedId = null; account = null; currentPage = "overview"; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel();
+  appointments = []; selectedId = null; account = null; currentPage = "overview"; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel(); programsController.cancel();
   $("portal-content").replaceChildren();
   $("workspace-picker").replaceChildren();
   $("login-password").value = "";
@@ -66,7 +68,7 @@ async function loadAccess(user) {
   const sequence = ++requestSequence;
   if (!user) { signedOut(); return; }
   if (!user.emailVerified) {
-    appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel();
+    appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel(); programsController.cancel();
     screen("verification-screen");
     $("verification-email").textContent = user.email || "Authenticated account";
     message("verification-message","");
@@ -137,6 +139,8 @@ function renderPortal() {
   $("invitation-nav").hidden=!canViewInvitations(a);
   $("document-nav").hidden=!canViewDocuments(a);
   $("action-nav").hidden=!canViewRequests(a);
+  $("finance-nav").hidden=!canViewFinances(a);
+  if(currentPage==="finance"&&!canViewFinances(a))currentPage="overview";
   if(currentPage==="actions"&&!canViewRequests(a))currentPage="overview";
   if(currentPage==="documents"&&!canViewDocuments(a))currentPage="overview";
   if(currentPage==="invitations"&&!canViewInvitations(a))currentPage="overview";
@@ -150,18 +154,19 @@ function renderPage() {
     const current=el.dataset.page===currentPage;el.classList.toggle("active",current);
     if(current)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
   });
-  if(["districts","chapters"].includes(currentPage)){peopleController.cancel();documentsController.cancel();actionController.cancel();directoryController.show(currentPage,a,directoryFilter);return;}
-  if(["people","invitations"].includes(currentPage)){directoryController.cancel();documentsController.cancel();actionController.cancel();peopleController.show(currentPage,a,directoryFilter||{});return;}
-  if(currentPage==="documents"){directoryController.cancel();peopleController.cancel();actionController.cancel();documentsController.show(a,directoryFilter||{});return;}
-  if(["actions","announcements","notifications"].includes(currentPage)){directoryController.cancel();peopleController.cancel();documentsController.cancel();actionController.show(currentPage,a,directoryFilter||{});return;}
-  directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel();
+  if(["districts","chapters"].includes(currentPage)){peopleController.cancel();documentsController.cancel();actionController.cancel();programsController.cancel();directoryController.show(currentPage,a,directoryFilter);return;}
+  if(["people","invitations"].includes(currentPage)){directoryController.cancel();documentsController.cancel();actionController.cancel();programsController.cancel();peopleController.show(currentPage,a,directoryFilter||{});return;}
+  if(currentPage==="documents"){directoryController.cancel();peopleController.cancel();actionController.cancel();programsController.cancel();documentsController.show(a,directoryFilter||{});return;}
+  if(["actions","announcements","notifications"].includes(currentPage)){directoryController.cancel();peopleController.cancel();documentsController.cancel();programsController.cancel();actionController.show(currentPage,a,directoryFilter||{});return;}
+  if(["initiatives","portfolio","finance"].includes(currentPage)){directoryController.cancel();peopleController.cancel();documentsController.cancel();actionController.cancel();programsController.show(currentPage,a,directoryFilter||{});return;}
+  directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel(); programsController.cancel();
   const crumb=(page)=>'<div class="crumb">Network / '+esc(page)+'</div>';
   const title=(name,desc)=>'<h1 class="page-title">'+esc(name)+'</h1><p class="page-subtitle">'+esc(desc)+'</p>';
   let body="";
   if(currentPage==="overview"){
-    body=crumb("Overview")+title("Network workspace","Your assigned role and upcoming Network capabilities.")+
+    body=crumb("Overview")+title("Network workspace","Access your assigned role and Network workspaces.")+
       '<section class="overview-banner"><div><p class="eyebrow">ACTIVE WORKSPACE</p><h3>'+esc(a.scopeLabel)+'</h3><p>'+esc(roleTitle(a))+'</p></div><span class="scope-tag">'+esc(a.scopeType==="network"?"Network-wide":a.scopeType==="district"?"District scope":"Chapter scope")+'</span></section>'+
-      '<h2 class="section-title">Workspaces</h2><div class="directory-shortcuts">'+(a.scopeType!=="chapter"?'<button class="secondary" data-page="districts">Open districts</button>':"")+'<button class="primary" data-page="chapters">'+(a.scopeType==="chapter"?"Open my chapter":"Open chapters")+'</button><button class="secondary" data-page="people">People &amp; leadership</button>'+(canViewInvitations(a)?'<button class="secondary" data-page="invitations">Invitations</button>':'')+(canViewDocuments(a)?'<button class="secondary" data-page="documents">Document Center</button>':'')+(canViewRequests(a)?'<button class="secondary" data-page="actions">Action Center</button>':'')+'<button class="secondary" data-page="announcements">Announcements</button><button class="secondary" data-page="notifications">Notifications</button>'+'</div><h2 class="section-title">Upcoming Network operations</h2><p class="section-caption">The directory, people, documents, and operational workflows are implemented. These additional modules will arrive in later generations.</p><div class="module-grid">'+modulePlan(a).filter(m=>!["Districts","Chapter workspaces","Document Center","Action Center"].includes(m.name)).map(m=>'<article class="module-card"><span class="module-state">Planned</span><h3>'+esc(m.name)+'</h3><p>'+esc(m.description)+'</p></article>').join("")+'</div>'+
+      '<h2 class="section-title">Workspaces</h2><div class="directory-shortcuts">'+(a.scopeType!=="chapter"?'<button class="secondary" data-page="districts">Open districts</button>':"")+'<button class="primary" data-page="chapters">'+(a.scopeType==="chapter"?"Open my chapter":"Open chapters")+'</button><button class="secondary" data-page="people">People &amp; leadership</button>'+(canViewInvitations(a)?'<button class="secondary" data-page="invitations">Invitations</button>':'')+(canViewDocuments(a)?'<button class="secondary" data-page="documents">Document Center</button>':'')+(canViewRequests(a)?'<button class="secondary" data-page="actions">Action Center</button>':'')+'<button class="secondary" data-page="announcements">Announcements</button><button class="secondary" data-page="notifications">Notifications</button><button class="secondary" data-page="initiatives">Initiatives</button><button class="secondary" data-page="portfolio">Impact portfolio</button>'+(canViewFinances(a)?'<button class="secondary" data-page="finance">School finances</button>':"")+'</div>'+
       '<section class="panel"><h3>Your access</h3><div class="appointment-row"><div><strong>'+esc(roleTitle(a))+'</strong><small>'+esc(a.scopeLabel)+'</small></div><span class="badge">Active</span></div></section>';
   } else if(currentPage==="appointments"){
     body=crumb("Appointments")+title("My appointments","Switch between the roles assigned to your account.")+
@@ -173,10 +178,11 @@ function renderPage() {
   $("portal-content").innerHTML=body;
 }
 function navigate(page, filter=null){
-  if(!["overview","appointments","account","districts","chapters","people","invitations","documents","actions","announcements","notifications"].includes(page))return;
+  if(!["overview","appointments","account","districts","chapters","people","invitations","documents","actions","announcements","notifications","initiatives","portfolio","finance"].includes(page))return;
   if(page==="invitations"&&!canViewInvitations(active()))return;
   if(page==="documents"&&!canViewDocuments(active()))return;
   if(page==="actions"&&!canViewRequests(active()))return;
+  if(page==="finance"&&!canViewFinances(active()))return;
   if(page==="districts"&&active()?.scopeType==="chapter")return;
   directoryFilter=filter;currentPage=page;renderPage();
   $("portal-content").focus();

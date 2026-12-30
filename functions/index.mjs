@@ -7,6 +7,8 @@ import { createDirectoryService } from "./service.mjs";
 import { createPeopleService } from "./people-service.mjs";
 import { createDocumentService } from "./documents-service.mjs";
 import { createActionService } from "./actions-service.mjs";
+import { createInitiativeService } from "./initiatives-service.mjs";
+import { createFinanceService } from "./finance-service.mjs";
 
 initializeApp();
 const deps={db:getFirestore(),getAuth,FieldPath,FieldValue};
@@ -14,6 +16,8 @@ const service=createDirectoryService(deps);
 const people=createPeopleService(deps);
 const documents=createDocumentService(deps);
 const actions=createActionService(deps);
+const initiatives=createInitiativeService(deps);
+const finances=createFinanceService(deps);
 const OPTIONS={region:"us-central1",maxInstances:10,timeoutSeconds:30};
 function callable(handler){
   return onCall(OPTIONS,async req=>{
@@ -38,3 +42,8 @@ export const networkManageDocuments=callable(documents.writeDocuments);
 
 export const networkActions=callable(actions.readActions);
 export const networkManageActions=callable(actions.writeActions);
+
+export const networkInitiatives=callable(initiatives.readInitiatives);
+export const networkManageInitiatives=callable(initiatives.writeInitiatives);
+export const networkFinances=callable(finances.readFinances);
+export const networkManageFinances=callable(finances.writeFinances);
