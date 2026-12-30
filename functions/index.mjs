@@ -5,11 +5,13 @@ import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { DomainError } from "./domain.mjs";
 import { createDirectoryService } from "./service.mjs";
 import { createPeopleService } from "./people-service.mjs";
+import { createDocumentService } from "./documents-service.mjs";
 
 initializeApp();
 const deps={db:getFirestore(),getAuth,FieldPath,FieldValue};
 const service=createDirectoryService(deps);
 const people=createPeopleService(deps);
+const documents=createDocumentService(deps);
 const OPTIONS={region:"us-central1",maxInstances:10,timeoutSeconds:30};
 function callable(handler){
   return onCall(OPTIONS,async req=>{
@@ -18,7 +20,7 @@ function callable(handler){
       if(err instanceof DomainError)throw new HttpsError(err.code,err.message);
       if(err instanceof HttpsError)throw err;
       // Log only the error class/code; do not emit student or account records.
-      console.error("Network directory operation failed",err?.name,err?.code);
+      console.error("Network operation failed",err?.name,err?.code);
       throw new HttpsError("internal","The Network operation could not be completed.");
     }
   });
@@ -28,3 +30,6 @@ export const networkManageDirectory=callable(service.manageDirectory);
 
 export const networkPeople=callable(people.readPeople);
 export const networkManagePeople=callable(people.writePeople);
+
+export const networkDocuments=callable(documents.readDocuments);
+export const networkManageDocuments=callable(documents.writeDocuments);

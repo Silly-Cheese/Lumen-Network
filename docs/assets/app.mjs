@@ -4,6 +4,7 @@ import { doc, collection, getDocFromServer, getDocsFromServer } from "https://ww
 import { activeAppointments, roleTitle, modulePlan } from "./appointments.mjs";
 import { createDirectoryController } from "./directory.mjs";
 import { createPeopleController, canViewInvitations } from "./people.mjs";
+import { createDocumentsController, canViewDocuments } from "./documents.mjs";
 
 const $ = (id) => document.getElementById(id);
 const screens = ["initial-state","login-screen","verification-screen","access-screen"];
@@ -11,6 +12,7 @@ let requestSequence = 0;
 let appointments = [], selectedId = null, account = null, currentPage = "overview", directoryFilter = null;
 const directoryController = createDirectoryController({container: $("portal-content"), dialog: $("directory-dialog"), activeAppointment: () => active(), navigate: (page, filter) => navigate(page, filter)});
 const peopleController=createPeopleController({container:$("portal-content"),dialog:$("people-dialog"),activeAppointment:()=>active(),navigate:(page,context)=>navigate(page,context)});
+const documentsController=createDocumentsController({container:$("portal-content"),dialog:$("document-dialog"),activeAppointment:()=>active()});
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function screen(id) {
   $("auth-shell").hidden = false;
@@ -24,7 +26,7 @@ function message(id, text, error = false) {
   el.classList.toggle("error", error);
 }
 function loading(text = "Checking your Network access…") {
-  directoryController.cancel(); peopleController.cancel();
+  directoryController.cancel(); peopleController.cancel(); documentsController.cancel();
   screen("initial-state");
   $("initial-state").querySelector("p").textContent = text;
 }
@@ -42,14 +44,14 @@ function errorText(code) {
   }
 }
 function accessMessage(user, title, description) {
-  appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel();
+  appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel();
   screen("access-screen");
   $("access-title").textContent = title;
   $("access-description").textContent = description;
   $("access-email").textContent = user.email || "Authenticated account";
 }
 function signedOut() {
-  appointments = []; selectedId = null; account = null; currentPage = "overview"; directoryFilter = null; directoryController.cancel(); peopleController.cancel();
+  appointments = []; selectedId = null; account = null; currentPage = "overview"; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel();
   $("portal-content").replaceChildren();
   $("workspace-picker").replaceChildren();
   $("login-password").value = "";
@@ -62,7 +64,7 @@ async function loadAccess(user) {
   const sequence = ++requestSequence;
   if (!user) { signedOut(); return; }
   if (!user.emailVerified) {
-    appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel();
+    appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel();
     screen("verification-screen");
     $("verification-email").textContent = user.email || "Authenticated account";
     message("verification-message","");
@@ -131,6 +133,8 @@ function renderPortal() {
   $("directory-district-nav").hidden = a.scopeType === "chapter";
   $("directory-chapter-label").textContent = a.scopeType === "chapter" ? "My chapter" : "Chapters";
   $("invitation-nav").hidden=!canViewInvitations(a);
+  $("document-nav").hidden=!canViewDocuments(a);
+  if(currentPage==="documents"&&!canViewDocuments(a))currentPage="overview";
   if(currentPage==="invitations"&&!canViewInvitations(a))currentPage="overview";
   if(currentPage==="districts"&&a.scopeType==="chapter")currentPage="overview";
   renderPage();
@@ -142,16 +146,17 @@ function renderPage() {
     const current=el.dataset.page===currentPage;el.classList.toggle("active",current);
     if(current)el.setAttribute("aria-current","page");else el.removeAttribute("aria-current");
   });
-  if(["districts","chapters"].includes(currentPage)){peopleController.cancel();directoryController.show(currentPage,a,directoryFilter);return;}
-  if(["people","invitations"].includes(currentPage)){directoryController.cancel();peopleController.show(currentPage,a,directoryFilter||{});return;}
-  directoryController.cancel(); peopleController.cancel();
+  if(["districts","chapters"].includes(currentPage)){peopleController.cancel();documentsController.cancel();directoryController.show(currentPage,a,directoryFilter);return;}
+  if(["people","invitations"].includes(currentPage)){directoryController.cancel();documentsController.cancel();peopleController.show(currentPage,a,directoryFilter||{});return;}
+  if(currentPage==="documents"){directoryController.cancel();peopleController.cancel();documentsController.show(a,directoryFilter||{});return;}
+  directoryController.cancel(); peopleController.cancel(); documentsController.cancel();
   const crumb=(page)=>'<div class="crumb">Network / '+esc(page)+'</div>';
   const title=(name,desc)=>'<h1 class="page-title">'+esc(name)+'</h1><p class="page-subtitle">'+esc(desc)+'</p>';
   let body="";
   if(currentPage==="overview"){
     body=crumb("Overview")+title("Network workspace","Your assigned role and upcoming Network capabilities.")+
       '<section class="overview-banner"><div><p class="eyebrow">ACTIVE WORKSPACE</p><h3>'+esc(a.scopeLabel)+'</h3><p>'+esc(roleTitle(a))+'</p></div><span class="scope-tag">'+esc(a.scopeType==="network"?"Network-wide":a.scopeType==="district"?"District scope":"Chapter scope")+'</span></section>'+
-      '<h2 class="section-title">Directory</h2><div class="directory-shortcuts">'+(a.scopeType!=="chapter"?'<button class="secondary" data-page="districts">Open districts</button>':"")+'<button class="primary" data-page="chapters">'+(a.scopeType==="chapter"?"Open my chapter":"Open chapters")+'</button><button class="secondary" data-page="people">People &amp; leadership</button>'+(canViewInvitations(a)?'<button class="secondary" data-page="invitations">Invitations</button>':'')+'</div><h2 class="section-title">Upcoming Network operations</h2><p class="section-caption">The directory and people workflows are implemented; these additional modules will arrive in later generations.</p><div class="module-grid">'+modulePlan(a).filter(m=>!["Districts","Chapter workspaces"].includes(m.name)).map(m=>'<article class="module-card"><span class="module-state">Planned</span><h3>'+esc(m.name)+'</h3><p>'+esc(m.description)+'</p></article>').join("")+'</div>'+
+      '<h2 class="section-title">Directory</h2><div class="directory-shortcuts">'+(a.scopeType!=="chapter"?'<button class="secondary" data-page="districts">Open districts</button>':"")+'<button class="primary" data-page="chapters">'+(a.scopeType==="chapter"?"Open my chapter":"Open chapters")+'</button><button class="secondary" data-page="people">People &amp; leadership</button>'+(canViewInvitations(a)?'<button class="secondary" data-page="invitations">Invitations</button>':'')+(canViewDocuments(a)?'<button class="secondary" data-page="documents">Document Center</button>':'')+'</div><h2 class="section-title">Upcoming Network operations</h2><p class="section-caption">Directory, people, and document workflows are implemented; these additional modules will arrive in later generations.</p><div class="module-grid">'+modulePlan(a).filter(m=>!["Districts","Chapter workspaces","Document Center"].includes(m.name)).map(m=>'<article class="module-card"><span class="module-state">Planned</span><h3>'+esc(m.name)+'</h3><p>'+esc(m.description)+'</p></article>').join("")+'</div>'+
       '<section class="panel"><h3>Your access</h3><div class="appointment-row"><div><strong>'+esc(roleTitle(a))+'</strong><small>'+esc(a.scopeLabel)+'</small></div><span class="badge">Active</span></div></section>';
   } else if(currentPage==="appointments"){
     body=crumb("Appointments")+title("My appointments","Switch between the roles assigned to your account.")+
@@ -163,8 +168,9 @@ function renderPage() {
   $("portal-content").innerHTML=body;
 }
 function navigate(page, filter=null){
-  if(!["overview","appointments","account","districts","chapters","people","invitations"].includes(page))return;
+  if(!["overview","appointments","account","districts","chapters","people","invitations","documents"].includes(page))return;
   if(page==="invitations"&&!canViewInvitations(active()))return;
+  if(page==="documents"&&!canViewDocuments(active()))return;
   if(page==="districts"&&active()?.scopeType==="chapter")return;
   directoryFilter=filter;currentPage=page;renderPage();
   $("portal-content").focus();

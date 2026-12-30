@@ -1,6 +1,6 @@
 # Lumen Network
 
-Generation 3 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
+Generation 4 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
 
 ## What is implemented
 
@@ -18,7 +18,7 @@ Generation 2 adds server-backed directory management (not deployed yet):
 - Read-only scoped directory views for DR and chapter appointments.
 - Paginated directory lists, optimistic record versions, validation, archive safeguards, and audit entries.
 
-Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Document review, meeting records, service, finance, and initiative workflows remain future generations. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
+Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Generation 4 adds the linked Document Center, scoped submissions and review, meeting-minute records, and revision tracking. Service, finance, initiative and communications workflows remain future generations. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
 
 ## Activation steps — Generation 8 only (do not deploy yet)
 
@@ -102,9 +102,9 @@ For frontend preview, serve the `docs` directory over HTTP (for example, `python
 
 ## Security boundary and rollout
 
-The only Firestore reads are the signed-in verified user's account document and their own appointments subcollection, provided the parent account is active. No client writes are allowed, including privilege changes and all planned collections. Admin console/server operations bypass security rules and must be controlled through trusted administrators. The current portal refreshes account access on sign-in and explicitly on demand; future operational reads and writes must verify live appointment scopes server-side.
+The only Firestore reads are the signed-in verified user's account document and their own appointments subcollection, provided the parent account is active. No client writes are allowed, including privilege changes and all planned collections. Admin console/server operations bypass security rules and must be controlled through trusted administrators. The current portal refreshes account access on sign-in and explicitly on demand; all directory, People and Document Center operations verify live appointment scopes server-side.
 
-Do not share the portal broadly or collect students' records until the deployed rules are tested in Firebase's emulator or an isolated test project with verified, unverified, revoked, and unrelated accounts. Future document submissions will store HTTPS document links, not files; private records must be shared only with authorized reviewers. Optional $2 membership contributions remain with the participating school and will not be processed in the portal.
+Do not share the portal broadly or collect students' records until the deployed rules are tested in Firebase's emulator or an isolated test project with verified, unverified, revoked, and unrelated accounts. Document submissions store HTTPS document links, not files; private records must be shared only with authorized reviewers. Optional $2 membership contributions remain with the participating school and will not be processed in the portal.
 
 ### Rules verification checklist
 
@@ -129,7 +129,7 @@ The existing Firestore rules intentionally continue to deny direct client access
 1. Account and authentication foundation — complete in code.
 2. District and chapter management — complete in code.
 3. Leadership appointments, invitation management, committees and membership registers — complete in code.
-4. Linked Document Center, bylaws, meeting minutes and revision tracking.
+4. Linked Document Center, bylaws, meeting minutes and revision tracking — complete in code.
 5. Service Request Center, Action Center, escalation and communications.
 6. Initiatives, optional school-held contributions and impact records.
 7. Public Network presence, establishment applications and chapter discovery.
@@ -168,3 +168,35 @@ Faculty/student representatives, deputies and membership officers can manage the
 The new callables are `networkPeople` and `networkManagePeople`. Firestore rules remain unchanged and deny direct access to these collections. The existing district assignment action still supports attaching an existing active account. New invitation setup is a separate, explicit step.
 
 Tests use a stand-in for Firestore and Auth, not the Firebase emulator. Before real student records or invitations are entered, Generation 8 must validate actual Firebase authorization, indexes, email delivery, quotas, student-record privacy, and browser workflows. No resources, rules, Auth accounts, email requests, or hosting have been deployed in this generation.
+
+
+## Generation 4: Document Center
+
+All records are **online document links only**, not uploaded files. Chapters can register bylaws, establishment documents, meeting minutes, membership documentation, committee records, and other chapter records. Each revision contains a title, HTTPS link, optional document/meeting date, and optional notes. No document schedule, renewal, election, formal voting, or mandatory reporting cycle is imposed.
+
+### Local records versus submitted documents
+
+- Faculty, student and deputy representatives can manage chapter documentation. Committee officers manage only their own committee's documentation; the Membership & Engagement Officer may also manage private membership documentation. General member accounts do not have access to the Document Center.
+- Chapter-only records remain local. Membership documentation **must** be chapter-only. Named membership registers remain in People & leadership; do not submit student-identifying records to district or central leadership.
+- Review-eligible documents begin as private drafts. A faculty, student or deputy representative must explicitly submit the current revision before the DR or Network leadership can see it. Before the first submission a liaison can change a non-membership draft's sharing scope.
+- District Representatives review documents from chapters currently assigned to their district. Authorized Network leadership can review submissions across chapters. Reviewers can mark a submission reviewed or request corrections, not formally approve bylaws or conduct a vote.
+- A corrected or updated document is a new draft revision. Reviewers continue to see the last submitted revision (and earlier submitted revisions), never an unsubmitted revision. A pending submission can be withdrawn by a liaison; it remains in the submission history. Archived documents retain their records and can be restored. Once submitted, a document cannot be retroactively changed to chapter-only.
+- Titles, links, dates and notes are snapshotted per revision. The external document provider may allow edits at an unchanged URL; Lumen does not snapshot the external file, inspect contents, validate access, confirm that the link opens, or manage provider permissions. Use separate versioned copies/URLs when the actual document must be frozen. Restrict sharing at the provider to intended recipients, and remove access there when appropriate. Do not use public sharing for confidential documents, or include private student information in review submissions.
+
+### Data model and server access
+
+All new paths remain denied to direct Firestore clients by the existing rules. The callable Functions `networkDocuments` and `networkManageDocuments` independently check the verified account, active appointment and canonical assignment on every request.
+
+| Collection | Purpose |
+| --- | --- |
+| networkDocuments/{documentId} | Permanent chapter ID, category, document access scope, current draft, latest shared snapshot, review status, optimistic version, archive state |
+| networkDocuments/{documentId}/revisions/{revisionId} | Append-only revision fields; server-controlled submission and review metadata |
+| networkAuditLogs/{id} | Actor, appointment, affected document ID, revision number and operation, without copying document URLs or notes |
+
+Server-generated local-access keys select documents belonging to a chapter/role; review chapter keys exist only after first submission; pending chapter keys exist only while awaiting review. All query results and each detail/action receive independent authorization checks. District queue pagination follows current district chapter assignments, so transfers do not expose former-district records. Network queue pagination selects pending review records. Optimistic versions prevent stale mutation, and revision/state/audit updates are transactional. Document and revision metadata are immutable through client reads; only authorized callables can mutate the record state.
+
+### Test and release notes
+
+Run `node --test tests/*.test.mjs` from the repository root or the existing npm test command. The 29 domain and service tests include mocked Firestore and Auth roles, URL validation, private records, committee boundaries, submission and correction cycles, stale updates, revision history, archive/restore, transfer-aware review queues, and pagination. The optional `tests/documents-browser-smoke.mjs` uses Playwright with a local static server and the actual document service backed by an in-memory Firestore mock; its Firebase imports are intercepted. Run it with Playwright and Chromium installed (set CHROMIUM_PATH if using a non-default binary). It could not be executed in the current environment because the browser binary is missing. It is separate from the Node test glob. No actual cloud connection was tested.
+
+Generation 8 must confirm the intended Firestore instance/edition and actual index availability with the selected project, validate the unchanged default-deny rules in the emulator, test the real browser and Firebase integration, and confirm student-record handling and provider permissions before production use. This generation assumes the existing native Firestore Admin SDK architecture and does not provision a database or deploy functions, rules, indexes, or hosting.
