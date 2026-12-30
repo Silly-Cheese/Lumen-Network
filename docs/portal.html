@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#15263b">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Network Portal | Lumen Foundation</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/lumen-mark.svg">
+  <link rel="stylesheet" href="./assets/site.css">
+</head>
+<body>
+  <main id="auth-shell" class="auth-shell">
+    <section class="brand-panel">
+      <div class="brand-lockup"><img src="./assets/lumen-mark.svg" alt="" width="46" height="46"><div><span>LUMEN FOUNDATION</span><strong>Lumen Network</strong></div></div>
+      <div class="brand-main"><p class="eyebrow">FOR CHAPTER LEADERS &amp; REPRESENTATIVES</p><h1>Student leadership.<br>Meaningful service.</h1><p>Connect chapters, develop initiatives, and support the students making a difference in their communities.</p></div>
+      <div class="brand-footer">The Lumen Foundation</div>
+    </section>
+    <section class="auth-panel">
+      <div class="mobile-brand"><img src="./assets/lumen-mark.svg" alt="" width="35" height="35"><strong>Lumen Network</strong></div>
+      <div class="auth-content" id="auth-content" aria-live="polite">
+        <div id="initial-state" class="loading-block"><div class="spinner" aria-hidden="true"></div><p>Connecting to Lumen Network…</p></div>
+        <section id="login-screen" hidden>
+          <p class="eyebrow">NETWORK PORTAL</p>
+          <h2>Welcome back.</h2><p class="muted">Sign in to your assigned workspace.</p>
+          <form id="sign-in-form" class="auth-form">
+            <label for="login-email">Email address</label>
+            <input id="login-email" name="email" type="email" autocomplete="username" required maxlength="254" placeholder="name@example.com">
+            <div class="label-row"><label for="login-password">Password</label><button id="forgot-password" class="text-button" type="button">Forgot password?</button></div>
+            <div class="password-row"><input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="4096"><button type="button" id="toggle-password" class="password-toggle" aria-pressed="false">Show</button></div>
+            <button class="primary full" type="submit" id="sign-in-button">Sign in</button>
+          </form>
+          <p id="auth-message" class="message" role="status" hidden></p>
+          <div class="invitation-note"><strong>Access is by invitation.</strong><p>Contact your chapter representative or Network administrator if you need an account.</p></div>
+        </section>
+        <section id="verification-screen" hidden>
+          <p class="eyebrow">ACCOUNT VERIFICATION</p><h2>Verify your email.</h2>
+          <p class="muted">Before accessing an assigned workspace, verify your email address.</p>
+          <div class="account-pill" id="verification-email"></div>
+          <div class="vertical-actions"><button class="primary full" id="send-verification" type="button">Send verification email</button><button class="secondary full" id="check-verification" type="button">I've verified my email</button><button class="text-button signout" type="button">Sign out</button></div>
+          <p id="verification-message" class="message" role="status" hidden></p>
+        </section>
+        <section id="access-screen" hidden>
+          <p class="eyebrow">NETWORK ACCESS</p><h2 id="access-title">Awaiting appointment.</h2>
+          <p class="muted" id="access-description"></p>
+          <div class="account-pill" id="access-email"></div>
+          <div class="vertical-actions"><button class="primary full" id="refresh-access" type="button">Check access again</button><button class="text-button signout" type="button">Sign out</button></div>
+        </section>
+      </div>
+      <footer class="auth-footer"><span>© Lumen Foundation</span><a href="./">Public Network site</a></footer>
+    </section>
+  </main>
+
+  <div id="portal" class="portal" hidden>
+    <header class="portal-header">
+      <a class="portal-brand" href="#overview" data-page="overview"><img src="./assets/lumen-mark.svg" alt="" width="36" height="36"><div><span>LUMEN FOUNDATION</span><strong>Lumen Network</strong></div></a>
+      <div class="header-actions"><a class="portal-public-link" href="./">Public site</a><div class="workspace-control"><label for="workspace-picker">Workspace</label><select id="workspace-picker" aria-label="Select assigned workspace"></select></div><button class="secondary header-signout signout" type="button">Sign out</button></div>
+    </header>
+    <div class="portal-layout">
+      <aside class="sidebar">
+        <div><p class="nav-label">WORKSPACE</p><nav aria-label="Network portal">
+          <button class="nav-item active" type="button" data-page="overview"><span aria-hidden="true">◈</span>Overview</button>
+          <button class="nav-item" id="directory-district-nav" type="button" data-page="districts"><span aria-hidden="true">◇</span>Districts</button>
+          <button class="nav-item" id="directory-chapter-nav" type="button" data-page="chapters"><span aria-hidden="true">▦</span><span id="directory-chapter-label" class="nav-text">Chapters</span></button>
+          <button class="nav-item" type="button" data-page="people"><span aria-hidden="true">♧</span>People &amp; leadership</button>
+          <button class="nav-item" id="document-nav" type="button" data-page="documents"><span aria-hidden="true">▧</span>Document Center</button>
+          <button class="nav-item" id="action-nav" type="button" data-page="actions"><span aria-hidden="true">◫</span>Action Center</button>
+          <button class="nav-item" type="button" data-page="announcements"><span aria-hidden="true">◉</span>Announcements</button>
+          <button class="nav-item" type="button" data-page="notifications"><span aria-hidden="true">◌</span>Notifications</button>
+          <button class="nav-item" type="button" data-page="initiatives"><span aria-hidden="true">♧</span>Initiatives</button>
+          <button class="nav-item" type="button" data-page="portfolio"><span aria-hidden="true">▥</span>Impact portfolio</button>
+          <button class="nav-item" id="finance-nav" type="button" data-page="finance"><span aria-hidden="true">$</span>School finances</button>
+          <button class="nav-item" id="establishment-nav" type="button" data-page="establishment"><span aria-hidden="true">▤</span>Establishment applications</button>
+          <button class="nav-item" id="public-profile-nav" type="button" data-page="public-profiles"><span aria-hidden="true">◇</span>Public chapter profiles</button>
+          <button class="nav-item" id="invitation-nav" type="button" data-page="invitations"><span aria-hidden="true">✉</span>Invitations</button>
+          <button class="nav-item" type="button" data-page="appointments"><span aria-hidden="true">▤</span>Appointments</button>
+          <button class="nav-item" type="button" data-page="account"><span aria-hidden="true">◎</span>My account</button>
+        </nav></div>
+        <div class="sidebar-bottom"><span class="sidebar-caption">SIGNED IN AS</span><strong id="sidebar-name"></strong><span id="sidebar-role"></span><button class="sidebar-refresh" type="button" id="refresh-workspace">Refresh access</button></div>
+      </aside>
+      <main id="portal-content" class="portal-content" tabindex="-1"></main>
+    </div>
+  </div>
+  <dialog id="directory-dialog" class="directory-dialog"></dialog>
+  <dialog id="people-dialog" class="directory-dialog"></dialog>
+  <dialog id="document-dialog" class="directory-dialog document-dialog"></dialog>
+  <dialog id="action-dialog" class="directory-dialog document-dialog action-dialog"></dialog>
+  <dialog id="program-dialog" class="directory-dialog action-dialog program-dialog"></dialog>
+  <dialog id="expansion-dialog" class="directory-dialog document-dialog"></dialog>
+  <noscript><p class="noscript">JavaScript is required to sign in to Lumen Network.</p></noscript>
+  <script type="module">
+    import("./assets/app.mjs").catch(() => {
+      const state = document.getElementById("initial-state");
+      state.replaceChildren(document.createTextNode("Unable to load the portal. Check your internet connection and reload the page."));
+    });
+  </script>
+</body>
+</html>

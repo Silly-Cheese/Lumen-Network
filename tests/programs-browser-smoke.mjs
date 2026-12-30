@@ -87,7 +87,7 @@ async function page(uid,width=1280,height=800){
   const body=url.endsWith("firebase-app.js")?"export const initializeApp=()=>({});":url.endsWith("firebase-auth.js")?mockAuth:url.endsWith("firebase-firestore.js")?mockFirestore:url.endsWith("firebase-functions.js")?mockFunctions:"";
   await route.fulfill({status:200,contentType:"text/javascript",headers:{"Access-Control-Allow-Origin":"*"},body});
  });
- await page.goto(origin+"/");
+ await page.goto(origin+"/portal.html");
  await page.locator("#portal").waitFor({state:"visible"});
  await page.locator('.nav-item[data-page="initiatives"]').click();
  return page;

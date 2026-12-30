@@ -9,6 +9,7 @@ import { createDocumentService } from "./documents-service.mjs";
 import { createActionService } from "./actions-service.mjs";
 import { createInitiativeService } from "./initiatives-service.mjs";
 import { createFinanceService } from "./finance-service.mjs";
+import { createPublicService } from "./public-service.mjs";
 
 initializeApp();
 const deps={db:getFirestore(),getAuth,FieldPath,FieldValue};
@@ -18,9 +19,10 @@ const documents=createDocumentService(deps);
 const actions=createActionService(deps);
 const initiatives=createInitiativeService(deps);
 const finances=createFinanceService(deps);
+const expansion=createPublicService(deps);
 const OPTIONS={region:"us-central1",maxInstances:10,timeoutSeconds:30};
-function callable(handler){
-  return onCall(OPTIONS,async req=>{
+function callable(handler,options={}){
+  return onCall({...OPTIONS,...options},async req=>{
     try{return await handler(req);}
     catch(err){
       if(err instanceof DomainError)throw new HttpsError(err.code,err.message);
@@ -47,3 +49,8 @@ export const networkInitiatives=callable(initiatives.readInitiatives);
 export const networkManageInitiatives=callable(initiatives.writeInitiatives);
 export const networkFinances=callable(finances.readFinances);
 export const networkManageFinances=callable(finances.writeFinances);
+
+export const networkPublic=callable(expansion.publicRead,{maxInstances:5});
+export const networkSubmitEstablishment=callable(expansion.submit,{enforceAppCheck:true,maxInstances:3});
+export const networkExpansion=callable(expansion.manageRead);
+export const networkManageExpansion=callable(expansion.manageWrite);

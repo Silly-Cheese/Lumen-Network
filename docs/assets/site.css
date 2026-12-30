@@ -101,3 +101,7 @@
 @media(max-width:780px){.program-filters{grid-template-columns:1fr 1fr}.program-filters .directory-search{grid-column:1/-1}.program-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){.program-table{min-width:690px}.program-stat{padding:11px}.program-stat strong{font-size:19px}.program-dialog{width:calc(100vw - 22px)}}
 @media(max-width:360px){.program-stats{grid-template-columns:1fr}}
+
+/* Generation 7 private expansion management */
+.expansion-public-link{text-decoration:none;font-size:13px;display:inline-flex;align-items:center;white-space:nowrap}.expansion-intake>div:last-child{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.expansion-intake button{font-size:12px;padding:8px 12px}.portal-public-link{font-size:12px;font-weight:650;color:#51647a;white-space:nowrap;text-underline-offset:3px}
+@media(max-width:640px){.expansion-intake{flex-direction:column;gap:12px}.portal-public-link{font-size:11px}}

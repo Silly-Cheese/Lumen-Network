@@ -1,6 +1,6 @@
 # Lumen Network
 
-Generation 6 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
+Generation 7 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
 
 ## What is implemented
 
@@ -18,7 +18,7 @@ Generation 2 adds server-backed directory management (not deployed yet):
 - Read-only scoped directory views for DR and chapter appointments.
 - Paginated directory lists, optimistic record versions, validation, archive safeguards, and audit entries.
 
-Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Generation 4 adds the linked Document Center, scoped submissions and review, meeting-minute records, and revision tracking. Generation 5 adds the Action Center, request threads and routing, announcements, and in-app notifications. Generation 6 adds voluntary initiatives, aggregate impact portfolios, local financial ledgers and resource records. Public presence and establishment applications remain for Generation 7. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
+Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Generation 4 adds the linked Document Center, scoped submissions and review, meeting-minute records, and revision tracking. Generation 5 adds the Action Center, request threads and routing, announcements, and in-app notifications. Generation 6 adds voluntary initiatives, aggregate impact portfolios, local financial ledgers and resource records. Generation 7 adds the public landing page, discovery directory, school-approved recognition and impact listings, and establishment applications. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
 
 ## Activation steps — Generation 8 only (do not deploy yet)
 
@@ -98,7 +98,7 @@ Use a current Node.js version (22 recommended):
 npm.cmd --prefix functions test
 ```
 
-For frontend preview, serve the `docs` directory over HTTP (for example, `python -m http.server 8000 --directory docs`); opening index.html directly with file:// will not load modules correctly. Ensure localhost is authorized in Firebase if you intend to use it for testing.
+For frontend preview, serve the `docs` directory over HTTP (for example, `python -m http.server 8000 --directory docs`); opening index.html directly with file:// will not load modules correctly. The public pages open at the project root; the sign-in/operating portal is now at `portal.html`. Ensure localhost is authorized in Firebase if you intend to use it for testing.
 
 ## Security boundary and rollout
 
@@ -132,7 +132,7 @@ The existing Firestore rules intentionally continue to deny direct client access
 4. Linked Document Center, bylaws, meeting minutes and revision tracking — complete in code.
 5. Service Request Center, Action Center, escalation and communications — complete in code.
 6. Initiatives, optional school-held contributions and impact records — complete in code.
-7. Public Network presence, establishment applications and chapter discovery.
+7. Public Network presence, establishment applications and chapter discovery — complete in code.
 8. Final integration, Academy/impact portfolio work as feasible, end-to-end validation, Firebase setup and deployment, and GitHub Pages activation.
 
 Cloud Functions deployment requires a compatible Firebase billing configuration; review pricing, budgets, and production runtime configuration at final rollout. No billing or cloud resources are created in this generation.
@@ -286,3 +286,45 @@ New callable Functions `networkInitiatives`, `networkManageInitiatives`, `networ
 ### Verification
 
 The Node suite now has 45 passing automated domain/service tests with in-memory Firestore/role stand-ins; Generation 6 tests cover chapter/district/Network initiatives, draft and committee privacy, opt-in/withdrawal/rejoin, district transfers, optional metrics, correction/void reconciliation, school financial isolation and exact $2 contribution calculations, resource tracking, and scoped pagination. The optional `tests/programs-browser-smoke.mjs` is prepared for browser validation alongside the earlier smoke scripts. Chromium remains unavailable in this environment, so these browser scripts are not claimed as passed. Generation 8 must validate the real Firebase project, security rules, query/index behavior, role scopes, browser interaction, and authentic operational integration before any actual records are collected. No rules, Functions, indexes, hosting, payments, or other cloud resources were deployed in this generation.
+
+## Generation 7: Public presence, school establishment and chapter discovery
+
+### Public site and private portal
+
+- The project root (`docs/index.html`) is now an informational public website with chapter discovery, establishment information and the application form. Existing invitation-only sign-in and all previous workspace modules are preserved at `docs/portal.html`, linked from the public header/footer and back to the public site.
+- Only an **active chapter in an active district** may request a public listing. The current Faculty Representative confirms school permission, selects optional recognition themes and an official school website, and optionally requests a dated aggregate impact snapshot. Central leadership reviews and publishes, requests corrections, or hides the listing. The assigned DR can read profile status but cannot publish. Any re-submission hides the previous publication pending review. School or district identity changes and inactive status suppress listings while the identity/status no longer matches the approved submission; when the approved identity/status is restored the existing published record may reappear. The Faculty Representative or central leadership can explicitly withdraw it.
+- The only public fields are school name, city, state/province, country, district name, approved school website, selected recognition themes (not competitive awards or rankings), and an optional snapshot of recorded activity count and rounded-down whole aggregate volunteer hours. Hours are suppressed when fewer than three recorded activities have time data. No membership counts, student names, staff names, contact details, raw documents, activity narratives, financial information or estimated recipient counts are returned. The public directory is a server allowlisted projection; private Firestore documents are never directly readable.
+- Public totals apply only to loaded listings with school-approved snapshots. They are neither live nor Network-wide totals. Snapshot corrections require faculty re-submission and central review; withdrawn profiles disappear on the next query. Public information may have been copied by visitors, so withdrawal cannot erase copies outside the Network.
+- Browsing is server-paginated; search is explicitly over loaded chapters. A page that has no currently visible listings may still have additional pages. Public-origin frontend configuration is separate from Authentication/Firestore initialization; visiting the public site does not require an account.
+
+### Establishment workflow
+
+- An authorized adult faculty/staff representative submits school name/location, institutional contact name/role/email, purpose and an optional HTTPS draft bylaws link. No student information, files, public registration or password creation. Institutional email and adult/school authorization are self-attested; reviewers must confirm the contact and school consent before establishment. Links remain private to authorized reviewers; do not make confidential files public.
+- Intake is closed by default. The executable endpoint requires Firebase App Check, has a max-instance limit and transactional daily limits of 30 submissions total and three per normalized school identity, measured in UTC. Retry of the same form with the same random receipt ID is idempotent. There is no public application lookup, and confirmation returns only a reference. App Check reduces abuse but is not proof of adult identity or a guarantee against abuse; monitor traffic and billing.
+- Central leadership (executive administrator or Director of Chapter Operations) can open/close intake, route an application to a district, record a follow-up need, decline or establish it. A DR sees only applications explicitly routed to their current district, including adult contact needed for follow-up. DR recommendations are advisory, not a formal vote or an approval requirement. Reassigning a district clears the previous recommendation and grants no ongoing access to the former DR.
+- Establishment creates a permanent chapter record with `establishing` status in the selected planning/active district, atomically closing the application; it does not activate the chapter or create leadership accounts. Use existing Chapters and Invitations/People screens next. Normalized application school identity prevents duplicate application-created chapters; exact-name matching existing directory entries is also checked. Reviewers must manually check name variants, relocated schools and independently created chapters. Closed applications cannot be reopened. Contact details, free text, link and review notes can be redacted by central leadership; disposition and school identity remain. This redaction applies to the application record, not copies, external documents or any separately retained backups.
+- No automatic email is sent and there is no applicant portal. Staff use the adult institutional contact for follow-up outside this application. Only public intake availability and directory/recognition listings can be read anonymously.
+
+### Server-only collections
+
+| Collection | Purpose |
+| --- | --- |
+| networkSettings/publicIntake | Boolean intake switch (absent = closed) |
+| networkEstablishmentApplications/{randomReceipt} | Private submitted school/contact information, routing, review and decision, optimistic version and redaction state |
+| networkPublicIntakeLimits/{day-or-school-hash} | Daily transactional submission count; no raw IP or email in counter records |
+| networkEstablishedSchools/{schoolHash} | Transactional normalized identity claim to prevent duplicate application-created schools |
+| networkPublicProfiles/{chapterId} | School-approved publication request, identity snapshot, selected public fields, optional impact snapshot, state and optimistic version |
+| networkAuditLogs/{id} | Authenticated administrative mutations and IDs, without applicant contacts, notes, document links or public-profile content |
+
+New Functions: `networkPublic` (only public directory and intake status), `networkSubmitEstablishment` (App Check enforced), `networkExpansion` and `networkManageExpansion` (live verified account and canonical appointments). All new collections are still denied to direct Firestore clients. Directory/list queries page by document ID with equality filters; actual index compatibility must be tested on the intended Firestore edition during Generation 8.
+
+### Generation 8 public-intake activation — not performed yet
+
+1. Keep intake closed during Firebase setup. Register the web app with Firebase App Check using the reCAPTCHA v3 web provider (or explicitly migrate code/config to a supported Enterprise provider). Configure the production GitHub Pages host and any approved domain, and register the matching secret in Firebase Console; **never commit the secret or a debug token**.
+2. Fill in only the public site key in `docs/assets/public-config.mjs`. It is intentionally blank in this generation, so the public intake form fails closed even if the intake switch is enabled.
+3. Deploy the unchanged-deny rules and tested callable code only at final integration. Test real App Check success/failure, throttling, role isolation, privacy, server transactions, indexes, billing limits, and public/portal workflows. Follow Firebase's [web App Check setup](https://firebase.google.com/docs/app-check/web/recaptcha-provider) and [callable enforcement](https://firebase.google.com/docs/app-check/cloud-functions) documentation; keep actual student data out of testing.
+4. Confirm the school's permission/contact and retention procedures, review or add an appropriate public privacy notice, confirm no private records are visible, configure operational abuse monitoring/budgets and only then open intake in the authorized Network workspace.
+
+### Verification
+
+Run `node --test tests/*.test.mjs` with the existing functions test script. Generation 7 adds eight passing service/domain tests covering fail-closed intake, App Check presence, validation, idempotency/daily limits, canonical district routing, review permissions, duplication guards, transactional establishment, redaction, faculty consent/central publishing, public allowlisted projection, transfer and inactivity suppression, revisions, withdrawal, and pagination. All 53 tests pass against the in-memory stand-in; this does not establish real Firebase security or deployment readiness. Optional `tests/public-browser-smoke.mjs` exercises the public and portal flows with intercepted Firebase SDK imports and in-memory services. All previous browser smoke scripts now target `/portal.html`. The available Chromium launcher cannot find its browser executable in this environment, so browser smoke tests are not reported as passing. Firebase configuration, rules, indexes, Functions deployment, Pages activation and live browser integration remain for Generation 8; no production resources, accounts, applications, emails or deployments were created.
