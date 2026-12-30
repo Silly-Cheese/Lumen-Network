@@ -1,5 +1,5 @@
 // SDK/Admin + real HTTPS callable protocol against isolated demo emulators.
-// No real account, document, email, App Check token, billing or deployment.
+// No real account, document, email, billing or deployment.
 import {test,after} from "node:test";
 import assert from "node:assert/strict";
 import {createRequire} from "node:module";
@@ -83,7 +83,17 @@ test("cross-module callable integration: actual Firestore transactions, auth, sc
  await reject(oversight("networkFinances","list",{kind:"entry"}),"PERMISSION_DENIED");
  assert.equal((await call("networkPublic",{action:"intakeStatus",payload:{}})).accepting,false);
  const publicForm={name:"Synthetic applicant",city:"Example City",region:"Oklahoma",country:"United States",facultyName:"Synthetic adult",workEmail:"faculty@example.test",facultyRole:"Teacher",purpose:"Demo",bylawsLink:"",adultConfirmed:true,contactConsent:true};
- await reject(call("networkSubmitEstablishment",{submissionId:randomUUID(),fields:publicForm}),"UNAUTHENTICATED","FAILED_PRECONDITION","PERMISSION_DENIED");
+ const submissionId=randomUUID(),formData={submissionId,fields:publicForm,contactFax:""};
+ await reject(call("networkSubmitEstablishment",formData),"FAILED_PRECONDITION");
+ await reject(drRead("networkManageExpansion","setIntake",{accepting:true}),"PERMISSION_DENIED");
+ await oversight("networkManageExpansion","setIntake",{accepting:true});
+ await reject(call("networkSubmitEstablishment",{...formData,contactFax:"spam"}),"INVALID_ARGUMENT");
+ const receipt=await call("networkSubmitEstablishment",formData);
+ assert.deepEqual(receipt,{reference:"LN-"+submissionId});
+ assert.deepEqual(await call("networkSubmitEstablishment",formData),receipt);
+ assert.ok((await oversight("networkExpansion","applications")).items.some(x=>x.id===submissionId));
+ await oversight("networkManageExpansion","setIntake",{accepting:false});
+ await reject(call("networkSubmitEstablishment",{...formData,submissionId:randomUUID()}),"FAILED_PRECONDITION");
  await schoolRead("networkManageExpansion","submitProfile",{chapterId:chapter.id,expectedVersion:0,fields:{website:"",recognition:["community_service"],includeImpact:true,schoolPermission:true}});
  assert.equal((await call("networkPublic",{action:"directory",payload:{}})).items.length,0);
  await oversight("networkManageExpansion","publishProfile",{chapterId:chapter.id,expectedVersion:1});

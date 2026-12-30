@@ -1,6 +1,6 @@
 // Optional end-to-end browser smoke test. All Firebase imports are intercepted;
 // it uses actual expansion/directory services over the in-memory Firestore stand-in.
-// No requests are sent to the real Firebase project or reCAPTCHA.
+// No requests are sent to the real Firebase project.
 import assert from "node:assert/strict";
 import {createServer} from "node:http";
 import {readFile} from "node:fs/promises";
@@ -27,8 +27,7 @@ const server=createServer(async(req,res)=>{
  try{
   const pathname=new URL(req.url,"http://localhost").pathname,path=resolve(root,"."+(pathname==="/"?"/index.html":pathname));
   if(!path.startsWith(root))throw Error("Outside root");
-  // A test-only site key permits the form with a mocked provider. Production key remains blank.
-  const body=pathname==="/assets/public-config.mjs"?'export const appCheckSiteKey="test-only";':await readFile(path);
+  const body=await readFile(path);
   res.writeHead(200,{"Content-Type":mime[extname(path)]||"application/octet-stream"});res.end(body);
  }catch{res.writeHead(404);res.end();}
 });
@@ -52,7 +51,7 @@ const functionsSdk=`
 export const getFunctions=()=>({});
 export const httpsCallable=(func,name)=>async data=>{const r=await globalThis.__call(name,data);if(!r.ok)throw Object.assign(new Error(r.message),{code:"functions/"+r.code});return {data:r.data}};
 `;
-const mocks={"firebase-app.js":"export const initializeApp=()=>({});","firebase-auth.js":authSdk,"firebase-firestore.js":firestoreSdk,"firebase-functions.js":functionsSdk,"firebase-app-check.js":"export class ReCaptchaV3Provider{};export const initializeAppCheck=()=>({});"};
+const mocks={"firebase-app.js":"export const initializeApp=()=>({});","firebase-auth.js":authSdk,"firebase-firestore.js":firestoreSdk,"firebase-functions.js":functionsSdk};
 let browser;const errors=[];
 async function newPage(uid,width=1280){
  const context=await browser.newContext({viewport:{width,height:850}}),page=await context.newPage();
@@ -60,7 +59,7 @@ async function newPage(uid,width=1280){
  page.on("pageerror",e=>errors.push(e.message));
  await page.exposeFunction("__get",(path,list)=>list?[...db.rows].filter(([k])=>k.startsWith(path+"/")&&k.split("/").length===path.split("/").length+1).map(([k,v])=>({id:k.split("/").at(-1),data:v})):db.rows.get(path)||null);
  await page.exposeFunction("__call",async(name,data)=>{
-  const req={data,auth:uid?{uid,token:{email_verified:true}}:undefined,app:{appId:"test-only"}};
+  const req={data,auth:uid?{uid,token:{email_verified:true}}:undefined};
   try{
    const method={networkPublic:expansion.publicRead,networkSubmitEstablishment:expansion.submit,networkExpansion:expansion.manageRead,networkManageExpansion:expansion.manageWrite,networkDirectory:directory.listDirectory}[name];
    if(!method)throw Error("Unexpected callable "+name);

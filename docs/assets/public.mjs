@@ -1,20 +1,11 @@
 import {app} from "./firebase-app.mjs";
 import {getFunctions,httpsCallable} from "https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js";
-import {appCheckSiteKey} from "./public-config.mjs";
 
 const labels={community_service:"Community service",international_outreach:"International outreach",chapter_collaboration:"Chapter collaboration",student_leadership:"Student leadership"};
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const number=v=>Number(v).toLocaleString();
-let rows=[],cursor=null,loading=false,started=false,submissionId=null,appCheckPromise=null;
-async function initCheck(){
- if(!appCheckSiteKey)throw Error("Verification not configured.");
- if(!appCheckPromise)appCheckPromise=import("https://www.gstatic.com/firebasejs/13.5.1/firebase-app-check.js").then(({initializeAppCheck,ReCaptchaV3Provider})=>initializeAppCheck(app,{provider:new ReCaptchaV3Provider(appCheckSiteKey),isTokenAutoRefreshEnabled:true})).catch(e=>{appCheckPromise=null;throw e;});
- return appCheckPromise;
-}
-// Initialize (when configured) before creating the Functions service. Discovery
-// remains available if the optional public-write attestation cannot initialize.
-if(appCheckSiteKey)await initCheck().catch(()=>{});
+let rows=[],cursor=null,loading=false,started=false,submissionId=null;
 const fns=getFunctions(app,"us-central1"),call=httpsCallable(fns,"networkPublic"),submit=httpsCallable(fns,"networkSubmitEstablishment");
 function safeWebsite(s){try{const u=new URL(s);return u.protocol==="https:"&&!u.username&&!u.password&&!u.search&&!u.hash?u.href:"";}catch{return "";}}
 function render(){
@@ -55,8 +46,8 @@ async function availability(){
  try{
   const r=(await call({action:"intakeStatus",payload:{}})).data;
   if(!r.accepting){status.textContent="Chapter establishment applications are not currently accepting submissions.";return;}
-  if(!appCheckSiteKey){status.textContent="Application verification is not configured. Submissions are unavailable until setup is complete.";return;}
-  await initCheck();status.hidden=true;form.hidden=false;
+  if(r.submissionMode!=="reviewed-open-form-v1"){status.textContent="The application service is being updated. Please check again shortly.";$("intake-retry").hidden=false;return;}
+  status.hidden=true;form.hidden=false;
  }catch{status.textContent="Application availability could not be verified. Please try again later.";$("intake-retry").hidden=false;}
 }
 $("public-search").addEventListener("input",render);
@@ -66,12 +57,12 @@ $("intake-retry").addEventListener("click",availability);
 $("establishment-form").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget,button=$("public-submit"),msg=$("application-message");button.disabled=true;msg.hidden=false;msg.classList.remove("error");msg.textContent="Submitting your application…";
  try{
-  await initCheck();submissionId??=crypto.randomUUID();
+  submissionId??=crypto.randomUUID();
   const f=new FormData(form),fields=Object.fromEntries(["name","city","region","country","facultyName","facultyRole","workEmail","purpose","bylawsLink"].map(k=>[k,String(f.get(k)||"").trim()]));fields.adultConfirmed=f.has("adultConfirmed");fields.contactConsent=f.has("contactConsent");
-  const r=(await submit({submissionId,fields})).data;
+  const r=(await submit({submissionId,fields,contactFax:String(f.get("contactFax")||"")})).data;
   form.reset();form.hidden=true;const success=$("application-success");success.hidden=false;success.replaceChildren();
   const h=document.createElement("h3");h.textContent="Application received";const p=document.createElement("p");p.textContent="Save this reference for future communication with Network leadership. No account is created and no automated email is sent.";const code=document.createElement("strong");code.textContent=r.reference;success.append(h,p,code);
- }catch(e){msg.classList.add("error");msg.textContent=e.code==="functions/resource-exhausted"?"The daily application limit has been reached. Please try another day.":e.code==="functions/failed-precondition"?"Application intake or verification is unavailable. Please try again later.":e.code==="functions/invalid-argument"?e.message:"We could not confirm receipt. Retry with the same form details; the submission reference is preserved.";}
+ }catch(e){msg.classList.add("error");msg.textContent=e.code==="functions/resource-exhausted"?"The daily application limit has been reached. Please try another day.":e.code==="functions/failed-precondition"?"Application intake is unavailable. Please try again later.":e.code==="functions/invalid-argument"?e.message:"We could not confirm receipt. Retry with the same form details; the submission reference is preserved.";}
  finally{button.disabled=false;}
 });
 loadDirectory();availability();

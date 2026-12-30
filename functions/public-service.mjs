@@ -3,6 +3,9 @@ import {loadPrincipal} from "./access.mjs";
 import {noteText} from "./documents-domain.mjs";
 import {applicationFields,applicationId,schoolKey,digest,faculty,network,CLOSED,profileFields,publicIdentity,sameIdentity,impactSnapshot,publicProjection} from "./public-domain.mjs";
 
+const OPEN_FORM_MODE="reviewed-open-form-v1";
+const intakeOpen=config=>config?.accepting===true&&config?.submissionMode===OPEN_FORM_MODE;
+
 export function createPublicService({db,FieldPath,FieldValue,clock=()=>new Date()}){
  const apps=db.collection("networkEstablishmentApplications"),profiles=db.collection("networkPublicProfiles"),settings=db.collection("networkSettings").doc("publicIntake"),
   chapters=db.collection("networkChapters"),districts=db.collection("networkDistricts"),totals=db.collection("networkChapterImpact"), audit=db.collection("networkAuditLogs"),
@@ -23,7 +26,7 @@ export function createPublicService({db,FieldPath,FieldValue,clock=()=>new Date(
   const {action,payload}=checkedRecord(req.data,["action","payload"]);
   return db.runTransaction(async tx=>{
    if(action==="intakeStatus"){
-    checkedRecord(payload,[]);const s=await read(tx,settings);return {accepting:s?.accepting===true};
+    checkedRecord(payload,[]);const s=await read(tx,settings);return {accepting:intakeOpen(s),submissionMode:OPEN_FORM_MODE};
    }
    if(action==="directory"){
     checkedRecord(payload,[],["cursor"]);
@@ -39,23 +42,27 @@ export function createPublicService({db,FieldPath,FieldValue,clock=()=>new Date(
   },{readOnly:true});
  }
  async function submit(req){
-  // App Check enforcement also configured at callable boundary. No applicant accounts.
-  if(!req.app)fail("failed-precondition","Application verification is unavailable. Please try again later.");
-  const {submissionId,fields}=checkedRecord(req.data,["submissionId","fields"]),id=applicationId(submissionId),values=applicationFields(fields),ref=apps.doc(id),
-   day=clock().toISOString().slice(0,10),key=schoolKey(values),globalRef=limits.doc("day-"+day),schoolRef=limits.doc("school-"+day+"-"+key);
+  // Deliberately public, account-free intake. A spam trap is not proof of
+  // identity; enforce bounded writes, staff review, and a central kill switch.
+  const {submissionId,fields,contactFax}=checkedRecord(req.data,["submissionId","fields","contactFax"]);
+  if(contactFax!=="")fail("invalid-argument","Application could not be accepted. Reload the form and try again.");
+  const id=applicationId(submissionId),values=applicationFields(fields),ref=apps.doc(id),
+   day=clock().toISOString().slice(0,10),key=schoolKey(values),globalRef=limits.doc("day-"+day),schoolRef=limits.doc("school-"+day+"-"+key),
+   contactRef=limits.doc("contact-"+day+"-"+digest(values.workEmail));
   return db.runTransaction(async tx=>{
-   const [config,prior,global,school]=await Promise.all([read(tx,settings),read(tx,ref),read(tx,globalRef),read(tx,schoolRef)]);
+   const [config,prior,global,school,contact]=await Promise.all([read(tx,settings),read(tx,ref),read(tx,globalRef),read(tx,schoolRef),read(tx,contactRef)]);
    if(prior){
     // Retry the same high-entropy receipt after transport failure, without reading
     // or returning applicant details. A different request cannot replace it.
     if(prior.redacted||prior.submissionDigest!==digest(values))fail("already-exists","This application reference has already been used.");
     return {reference:"LN-"+id};
    }
-   if(config?.accepting!==true)fail("failed-precondition","Chapter applications are not currently accepting submissions.");
-   if((global?.count||0)>=30||(school?.count||0)>=3)fail("resource-exhausted","The application intake limit has been reached. Try again on another day.");
+   if(!intakeOpen(config))fail("failed-precondition","Chapter applications are not currently accepting submissions.");
+   if((global?.count||0)>=30||(school?.count||0)>=3||(contact?.count||0)>=3)fail("resource-exhausted","The application intake limit has been reached. Try again on another day.");
    tx.create(ref,{fields:values,schoolKey:key,submissionDigest:digest(values),status:"submitted",districtId:null,chapterId:null,reviewNote:"",recommendation:null,decisionNote:"",redacted:false,version:1,createdAt:ts(),updatedAt:ts()});
    set(tx,globalRef,!!global,{count:(global?.count||0)+1,day});
    set(tx,schoolRef,!!school,{count:(school?.count||0)+1,day});
+   set(tx,contactRef,!!contact,{count:(contact?.count||0)+1,day});
    return {reference:"LN-"+id};
   });
  }
@@ -80,7 +87,7 @@ export function createPublicService({db,FieldPath,FieldValue,clock=()=>new Date(
    if(action==="applications"){
     checkedRecord(payload,[],["cursor"]);canApplications(p);
     const q=network(p)?apps:apps.where("districtId","==",p.scopeId);
-    return {...await page(tx,q,payload.cursor,async s=>{const r=s.data(),district=r.districtId?await read(tx,districts.doc(safeId(r.districtId,"District"))):null;return {id:s.id,name:r.fields.name,city:r.fields.city,region:r.fields.region,country:r.fields.country,status:r.status,districtId:r.districtId,districtName:district?.name||null,chapterId:r.chapterId,redacted:r.redacted===true,createdAt:iso(r.createdAt)};}),accepting:network(p)?(await read(tx,settings))?.accepting===true:null};
+    return {...await page(tx,q,payload.cursor,async s=>{const r=s.data(),district=r.districtId?await read(tx,districts.doc(safeId(r.districtId,"District"))):null;return {id:s.id,name:r.fields.name,city:r.fields.city,region:r.fields.region,country:r.fields.country,status:r.status,districtId:r.districtId,districtName:district?.name||null,chapterId:r.chapterId,redacted:r.redacted===true,createdAt:iso(r.createdAt)};}),accepting:network(p)?intakeOpen(await read(tx,settings)):null};
    }
    if(action==="application"){
     checkedRecord(payload,["applicationId"]);canApplications(p);const id=applicationId(payload.applicationId),r=await required(tx,apps.doc(id),"Application");appScope(p,r);const d=r.districtId?await read(tx,districts.doc(safeId(r.districtId,"District"))):null;return appView(id,r,d?.name||null);
@@ -104,7 +111,7 @@ export function createPublicService({db,FieldPath,FieldValue,clock=()=>new Date(
    if(action==="setIntake"){
     checkedRecord(payload,["accepting"]);if(!network(p))fail("permission-denied","Only Network leadership can control intake.");
     if(typeof payload.accepting!=="boolean")fail("invalid-argument","Choose open or closed.");
-    const old=await read(tx,settings);set(tx,settings,!!old,{accepting:payload.accepting,updatedAt:ts(),updatedBy:p.uid});auditWrite(tx,p,action,"settings","publicIntake",{accepting:payload.accepting});return {ok:true};
+    const old=await read(tx,settings);set(tx,settings,!!old,{accepting:payload.accepting,submissionMode:OPEN_FORM_MODE,updatedAt:ts(),updatedBy:p.uid});auditWrite(tx,p,action,"settings","publicIntake",{accepting:payload.accepting});return {ok:true};
    }
    if(["route","recommend","followup","decline","establish","redact"].includes(action)){
     canApplications(p);

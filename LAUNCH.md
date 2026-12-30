@@ -34,11 +34,11 @@ npm.cmd run test:browser
 if ($LASTEXITCODE -ne 0) { throw "Browser validation failed." }
 ```
 
-The emulator command uses `demo-lumen-network` and loopback ports (Auth 9099, Firestore 8080, Functions 5001). It runs actual rule and callable tests rather than connecting to the live project. The browser scripts intercept Firebase imports and use in-memory fixtures. Neither validates real App Check or production indexes; perform the pilot described below. If port conflicts occur, stop the existing local emulator or adjust both config and tests consistently. The test dependencies are pinned where verified; install produces local lockfiles. Review/commit generated locks after a successful install if reproducible dependency locking is desired.
+The emulator command uses `demo-lumen-network` and loopback ports (Auth 9099, Firestore 8080, Functions 5001). It runs actual rule and callable tests rather than connecting to the live project. The browser scripts intercept Firebase imports and use in-memory fixtures. Neither validates production indexes or live backend configuration; perform the pilot described below. If port conflicts occur, stop the existing local emulator or adjust both config and tests consistently. The test dependencies are pinned where verified; install produces local lockfiles. Review/commit generated locks after a successful install if reproducible dependency locking is desired.
 
 ## 2. Inspect the **existing** Firebase project (do not use firebase init)
 
-Open [Firebase Console for lumen-network-cb42e](https://console.firebase.google.com/project/lumen-network-cb42e/overview). Sign in yourself using an account authorized to manage this project. Never paste credentials, refresh tokens, service-account keys, or reCAPTCHA secrets into chat or GitHub.
+Open [Firebase Console for lumen-network-cb42e](https://console.firebase.google.com/project/lumen-network-cb42e/overview). Sign in yourself using an account authorized to manage this project. Never paste credentials, refresh tokens, service-account keys, or other secrets into chat or GitHub.
 
 Verify the web app config matches `docs/assets/firebase-app.mjs`. The code expects the default Firestore native database and Cloud Functions in `us-central1`.
 
@@ -54,7 +54,7 @@ Confirm the listed project and database ID, edition and location. If the default
 
 ### Billing and cost controls
 
-Cloud Functions deployment requires a project with the appropriate **Blaze** billing plan. Do not enable a billable plan unless the authorized project/billing owner approves it. Configure budget alerts and monitoring, review the Cloud Functions, Firestore and App Check quotas/pricing, and keep intake closed during testing. Free allowances are not spending guarantees, and alerts and max-instance settings are not hard spending caps.
+Cloud Functions deployment requires a project with the appropriate **Blaze** billing plan. Do not enable a billable plan unless the authorized project/billing owner approves it. Configure budget alerts and monitoring, review the Cloud Functions, Firestore quotas/pricing, and keep intake closed during testing. Free allowances are not spending guarantees, and alerts and max-instance settings are not hard spending caps.
 
 ### Authentication setup
 
@@ -134,22 +134,29 @@ Expected URLs (verify after activation):
 
 The public site is not a login form. Use its Network portal button to sign in. GitHub Pages is static; no npm frontend build, Firebase Hosting or file-upload Storage is required. The site uses responsive existing branding, not a proprietary copied interface.
 
-## 6. App Check and public intake — deliberately closed until verified
+## 6. Activate public establishment applications without reCAPTCHA
 
-You can pilot the private portal while the public application intake remains closed. Do not open it until school permission, privacy notice and App Check are ready.
+The account-free public application form does not use reCAPTCHA or App Check. It does not create an authentication account, publish submissions, or establish a chapter automatically. Leadership must independently verify the adult school contact and school authorization before approval.
 
-1. In the reCAPTCHA console, create the supported **reCAPTCHA v3** web credential for the GitHub Pages hostname (and approved custom domain if applicable). In Firebase Console → App Check, register the existing web app with the matching reCAPTCHA v3 provider and secret. If the console uses Enterprise instead, deliberately migrate the client to its matching provider and verify it before proceeding.
-2. Set **only the public site key** in `docs/assets/public-config.mjs`:
+The change deliberately treats any older open-intake setting as closed until a Network administrator opens intake again. Deploy the updated source and the single public submit callable before reopening. On an existing setup, from a clean/safely synchronized repository root:
 
-```javascript
-export const appCheckSiteKey="YOUR_PUBLIC_SITE_KEY";
+```powershell
+git pull --ff-only origin main
+if ($LASTEXITCODE -ne 0) { throw "Repository update failed." }
+npm.cmd run check
+if ($LASTEXITCODE -ne 0) { throw "Release check failed." }
+npm.cmd test
+if ($LASTEXITCODE -ne 0) { throw "Tests failed." }
+npm.cmd run test:emulator
+if ($LASTEXITCODE -ne 0) { throw "Emulator validation failed." }
+npm.cmd run test:browser
+if ($LASTEXITCODE -ne 0) { throw "Browser validation failed." }
+npx.cmd -y firebase-tools@latest deploy --only "functions:networkSubmitEstablishment,functions:networkPublic,functions:networkExpansion,functions:networkManageExpansion" --project lumen-network-cb42e
 ```
 
-3. Commit/push the public-key configuration and wait for Pages to rebuild. Never commit the reCAPTCHA secret, service-account key, debug token, or administrator credentials.
-4. Verify App Check operates on the live Pages domain and that an unverified direct submission is rejected. Do not disable App Check on the submit callable. Do not globally enforce App Check on Firestore/Auth or every callable without first registering/testing the private portal client.
-5. Once ready, sign in as authorized central leadership → **Establishment applications** → Open intake. The server enforces App Check plus daily attempt limits. Close intake immediately if abuse, quota or configuration problems occur.
+The four callables share public intake mode and setting logic; redeploy all four together. Existing Firestore rules, indexes and administrator accounts are unchanged. Confirm the GitHub Pages deployment has rebuilt; sign in as authorized central leadership → **Establishment applications**. Open intake for a controlled pilot. Test an account-free application with synthetic data, receipt, review, routing and closing intake; confirm a fresh submission is blocked after closing. Finally open intake when school consent, privacy and monitoring are ready.
 
-Official references: [App Check web provider](https://firebase.google.com/docs/app-check/web/recaptcha-provider), [App Check callable enforcement](https://firebase.google.com/docs/app-check/cloud-functions), [Firebase pricing](https://firebase.google.com/pricing), [security rules unit testing](https://firebase.google.com/docs/rules/unit-tests). App Check is an abuse-reduction measure, not proof a submitter is an authorized adult.
+The submit endpoint has strict fields and lengths, a hidden spam trap, idempotent receipt retries, two-instance capacity, and transactional caps of 30 accepted applications globally, three for each normalized school, and three per normalized contact-email hash per UTC day. No raw IP or email is stored in throttle records. The trap and caps are not bot verification, and do not prevent all traffic, spoofed contacts, exhausted quotas or charges. Monitor traffic and billing; close intake immediately if abuse occurs. Do not globally enable App Check enforcement without separately configuring/testing compatible clients.
 
 ## 7. Production pilot checklist (synthetic data only)
 
@@ -165,13 +172,13 @@ Complete the checklist using controlled test identities and non-personal test do
 - [ ] Create a voluntary initiative, record/correct impact, and confirm only appropriate aggregate data reaches oversight.
 - [ ] Record a voluntary school contribution: three × $2 = $6, no central funds, no named payer or membership condition. Confirm central and DR ledger access is denied.
 - [ ] Request a school-approved public profile; verify central publication, no private fields in raw callable responses, and withdrawal/transfer suppression.
-- [ ] Confirm app intake closed; verify App Check rejection of unattested submissions. With school permission and successful App Check, test receipt, route/recommend/establish, duplicate guard and contact redaction; close intake after the test until ready.
+- [ ] Confirm legacy/closed intake rejects new submissions; open explicitly, test a synthetic account-free receipt, trap rejection, contact/school/global caps, route/recommend/establish, duplicate guard and contact redaction; close intake after the test until ready.
 - [ ] Test public and private pages on desktop and phone: sign-in, sign-out, session cleanup, forms, dialogs, messages, external links, navigation, no CSP errors or horizontal overflow.
 - [ ] Review logs for errors without student detail, billing and quota monitoring, backup/retention processes, school document sharing permissions, public privacy notice and designated school contacts.
 - [ ] Review/approve launch with the responsible Network and school administrators before storing real student information.
 
 ### If something fails
 
-Do not loosen Firestore rules, publish private data, commit a secret, or disable public-submit App Check to get a failing test to pass. Keep intake closed. Check the intended Firebase project, applied rules/indexes, verified Auth UID, live appointment/role, browser CSP, and callable error codes. If needed, redeploy the last verified safe Firebase rules/functions and restore the appropriate Pages deployment after reviewing compatibility. Use the project's Firestore/Functions console and GitHub Actions results, not hardcoded mock credentials.
+Do not loosen Firestore rules, publish private data, commit a secret, or bypass staff approval or server validation to get a failing test to pass. Keep intake closed. Check the intended Firebase project, applied rules/indexes, verified Auth UID, live appointment/role, browser CSP, and callable error codes. If needed, redeploy the last verified safe Firebase rules/functions and restore the appropriate Pages deployment after reviewing compatibility. Use the project's Firestore/Functions console and GitHub Actions results, not hardcoded mock credentials.
 
-**Deployment status at source handoff:** code and dependency-free tests are prepared. Actual CLI installation/authentication, Firestore instance/edition, rules compilation, remote deployment, Pages activation, App Check, live browser tests and operation with real records must be verified by an authorized operator. No live billing, hosting, emails, accounts or school data were created by the release build.
+**Deployment status at source handoff:** code and dependency-free tests are prepared. Actual CLI installation/authentication, Firestore instance/edition, rules compilation, remote deployment, Pages activation, public intake, live browser tests and operation with real records must be verified by an authorized operator. No live billing, hosting, emails, accounts or school data were created by the release build.

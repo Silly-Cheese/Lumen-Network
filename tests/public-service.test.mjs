@@ -28,7 +28,7 @@ function setup(){
  const read=(uid,action,payload={})=>service.manageRead(req(uid,action,payload));
  const write=(uid,action,payload)=>service.manageWrite(req(uid,action,payload));
  const publicRead=(action,payload={})=>service.publicRead({data:{action,payload}});
- const submit=(fields=validFields(),id=randomUUID(),verified=true)=>service.submit({app:verified?{appId:"registered"}:undefined,data:{submissionId:id,fields}});
+ const submit=(fields=validFields(),id=randomUUID(),contactFax="")=>service.submit({data:{submissionId:id,fields,contactFax}});
  const open=()=>write("admin","setIntake",{accepting:true});
  return {db,put,service,deps,read,write,publicRead,submit,open,chapter,d1,d2,now};
 }
@@ -37,11 +37,14 @@ const profile=(overrides={})=>({website:"https://school.edu/",recognition:["comm
 const reject=(promise,code)=>assert.rejects(promise,e=>e.code===code);
 const receiptId=r=>r.reference.slice(3);
 
-test("public intake fails closed and requires App Check; no account or personal response",async()=>{
- const f=setup();assert.deepEqual(await f.publicRead("intakeStatus"),{accepting:false});
+test("public intake fails closed until explicitly reopened for account-free submissions; no personal response",async()=>{
+ const f=setup();assert.deepEqual(await f.publicRead("intakeStatus"),{accepting:false,submissionMode:"reviewed-open-form-v1"});
+ f.put("networkSettings/publicIntake",{accepting:true});
+ assert.equal((await f.publicRead("intakeStatus")).accepting,false);
  await reject(f.submit(),"failed-precondition");await reject(f.write("dr1","setIntake",{accepting:true}),"permission-denied");
- await f.open();assert.deepEqual(await f.publicRead("intakeStatus"),{accepting:true});
- await reject(f.submit(validFields(),randomUUID(),false),"failed-precondition");
+ await f.open();assert.deepEqual(await f.publicRead("intakeStatus"),{accepting:true,submissionMode:"reviewed-open-form-v1"});
+ await reject(f.submit(validFields(),randomUUID(),"spam"),"invalid-argument");
+ assert.equal([...f.db.rows.keys()].filter(k=>k.startsWith("networkPublicIntakeLimits/")).length,0);
  const id=randomUUID(),r=await f.submit(validFields(),id);
  assert.deepEqual(r,{reference:"LN-"+id});assert.deepEqual(await f.submit(validFields(),id),r);
  await reject(f.submit(validFields({purpose:"Different content"}),id),"already-exists");
@@ -68,10 +71,23 @@ test("public intake bounds daily school and global volume without IP or public a
  const f=setup();await f.open();
  for(let i=0;i<3;i++)await f.submit(validFields({name:i===1?" new   SCHOOL ":"New School",workEmail:"faculty"+i+"@school.edu"}));
  await reject(f.submit(validFields()),"resource-exhausted");
- for(let i=0;i<27;i++)await f.submit(validFields({name:"School "+i}));
+ for(let i=0;i<27;i++)await f.submit(validFields({name:"School "+i,workEmail:"other"+i+"@school.edu"}));
  await reject(f.submit(validFields({name:"New unique"})),"resource-exhausted");
  const throttles=[...f.db.rows].filter(([k])=>k.startsWith("networkPublicIntakeLimits/"));
  assert.ok(throttles.every(([,v])=>Object.keys(v).every(k=>["count","day"].includes(k))));
+});
+
+test("contact quota is case-insensitive across schools; rejected spam and retries do not consume quota",async()=>{
+ const f=setup();await f.open();
+ const id=randomUUID(),fields=validFields({name:"School A",workEmail:"Faculty@School.edu"});
+ await f.submit(fields,id);await f.submit(fields,id);
+ await reject(f.submit(validFields(),randomUUID(),"bot"),"invalid-argument");
+ await f.submit(validFields({name:"School B"}));
+ await f.submit(validFields({name:"School C",workEmail:"FACULTY@school.edu"}));
+ await reject(f.submit(validFields({name:"School D"})),"resource-exhausted");
+ assert.equal(f.db.rows.get("networkPublicIntakeLimits/day-2026-12-30").count,3);
+ assert.ok([...f.db.rows.keys()].filter(k=>k.startsWith("networkPublicIntakeLimits/")).every(k=>!k.includes("@")));
+ assert.equal([...f.db.rows.keys()].filter(k=>k.startsWith("networkEstablishmentApplications/")).length,3);
 });
 
 test("central routing scopes DR access, supports recommendations, and invalidates stale/reassigned district access",async()=>{

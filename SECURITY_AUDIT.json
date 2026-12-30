@@ -23,8 +23,8 @@
     {
       "check": "Public intake and resource exhaustion",
       "severity": "moderate",
-      "issue": "App Check and daily submission limits reduce abuse but cannot prove an applicant's adult authority or prevent all load. Public directory reads are intentionally unauthenticated callable projections. Function instance limits are not a billing ceiling.",
-      "recommendation": "Keep intake closed while setting up App Check. Verify adult school consent and work contact before establishing chapters; monitor traffic, errors, quotas, billing and index builds. Obtain owner authorization for any billable plan."
+      "issue": "The owner requested CAPTCHA-free unauthenticated intake. Strict input validation, a spam trap and transactional daily global, school and contact limits bound accepted writes but cannot prove identity or prevent all traffic, quota exhaustion or spoofing. Public directory reads are intentionally unauthenticated callable projections. Function instance limits are not a billing ceiling.",
+      "recommendation": "Keep intake closed until the CAPTCHA-free release is deployed and tested; close it promptly in case of abuse. Verify adult school consent and work contact before establishing chapters; monitor traffic, errors, quotas, billing and index builds. Obtain owner authorization for any billable plan."
     },
     {
       "check": "Document links, school record privacy and retention",
@@ -36,7 +36,7 @@
       "check": "Frontend CSP and deployment",
       "severity": "minor",
       "issue": "CSP is delivered as HTML meta policy, not response headers. The local environment cannot run Chromium or install/authenticate the Firebase CLI, so real SDK and rule enforcement have not been verified here.",
-      "recommendation": "Run the CI/local emulator and browser suites. Verify real GitHub Pages origin, Firebase SDK imports, App Check and allowed domains before publishing or opening intake."
+      "recommendation": "Run the CI/local emulator and browser suites. Verify real GitHub Pages origin, Firebase SDK imports, public application behavior and allowed domains before publishing or opening intake."
     }
   ]
 }

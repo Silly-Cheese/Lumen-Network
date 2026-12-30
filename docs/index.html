@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#15263b">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline' https://www.gstatic.com; img-src 'self' data: https://www.gstatic.com https://www.google.com https://www.recaptcha.net; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://us-central1-lumen-network-cb42e.cloudfunctions.net https://www.google.com https://www.recaptcha.net https://www.gstatic.com; frame-src https://www.google.com https://www.recaptcha.net https://lumen-network-cb42e.firebaseapp.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://www.gstatic.com; img-src 'self' data: https://www.gstatic.com; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://us-central1-lumen-network-cb42e.cloudfunctions.net https://www.gstatic.com; frame-src https://lumen-network-cb42e.firebaseapp.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:">
   <meta name="description" content="Lumen Network connects school chapters committed to student leadership, community service and meaningful collaboration.">
   <meta name="referrer" content="no-referrer">
   <title>Lumen Network | The Lumen Foundation</title>
@@ -71,7 +71,8 @@
             <p class="people-privacy-note">Share only a draft without personal student information. Use your document provider's appropriate sharing permissions; do not make a private document publicly accessible.</p>
             <label class="public-check"><input name="adultConfirmed" type="checkbox" required> I am an adult faculty/staff representative authorized to submit this application on behalf of my school.</label>
             <label class="public-check"><input name="contactConsent" type="checkbox" required> I permit Lumen Network leadership and an assigned District Representative to use my school contact details to review and follow up on this application.</label>
-            <p class="public-privacy">Applications are kept in the private review workspace, not the public directory. The form uses Firebase App Check and reCAPTCHA to help prevent abuse. Network leadership may retain the records for establishment administration and remove contact details from closed applications.</p>
+            <div hidden aria-hidden="true"><label>Fax (leave blank)<input name="contactFax" type="text" tabindex="-1" autocomplete="off" maxlength="120"></label></div>
+            <p class="public-privacy">Applications are kept in the private review workspace, not the public directory. Network leadership verifies school authorization before establishing a chapter. Submission limits apply. Leadership may retain records for establishment administration and remove contact details from closed applications.</p>
             <button class="primary" id="public-submit" type="submit">Submit chapter application</button>
             <p id="application-message" class="message" role="status" hidden></p>
           </form>

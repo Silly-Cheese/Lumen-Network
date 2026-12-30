@@ -51,6 +51,6 @@ export const networkFinances=callable(finances.readFinances);
 export const networkManageFinances=callable(finances.writeFinances);
 
 export const networkPublic=callable(expansion.publicRead,{maxInstances:2});
-export const networkSubmitEstablishment=callable(expansion.submit,{enforceAppCheck:true,maxInstances:2});
+export const networkSubmitEstablishment=callable(expansion.submit,{enforceAppCheck:false,maxInstances:2});
 export const networkExpansion=callable(expansion.manageRead);
 export const networkManageExpansion=callable(expansion.manageWrite);
