@@ -1,7 +1,7 @@
 import { app } from "./firebase.mjs";
 import { getFunctions,httpsCallable } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-functions.js";
 const functions=getFunctions(app,"us-central1");
-const readCall=httpsCallable(functions,"networkDocuments"),writeCall=httpsCallable(functions,"networkManageDocuments"),dirCall=httpsCallable(functions,"networkDirectory");
+const readCall=httpsCallable(functions,"networkDocuments"),writeCall=httpsCallable(functions,"networkManageDocuments"),dirCall=httpsCallable(functions,"networkDirectory"),noticeCall=httpsCallable(functions,"networkManageActions");
 const CATEGORIES={bylaws:"Chapter bylaws",establishment:"Chapter establishment",meeting_minutes:"Meeting minutes",membership_records:"Membership documentation",committee_records:"Committee records",other:"Other chapter documents"};
 const COMMITTEES={community_outreach:"Community Outreach",international_affairs:"International Affairs",finance_development:"Finance & Development",membership_engagement:"Membership & Engagement"};
 const statuses={draft:"Draft",submitted:"Awaiting review",reviewed:"Reviewed",changes_requested:"Corrections requested",withdrawn:"Withdrawn",archived:"Archived"};
@@ -100,7 +100,7 @@ export function createDocumentsController({container,dialog,activeAppointment}){
   cancel();if(!canViewDocuments(appointment))return;
   const isReviewer=reviewer(appointment);
   state={appointment,tab:isReviewer&&!context.chapterId?"queue":"records",chapterId:isReviewer?(context.chapterId||null):appointment.scopeId,chapter:null,choices:[],chapterCursor:null,rows:[],cursor:null,createOptions:[],search:"",category:"all",status:"current",notice:"",error:"",loading:false};
-  load(false,{choices:isReviewer&&state.tab==="records"});
+  const t=run;load(false,{choices:isReviewer&&state.tab==="records"}).then(()=>{if(current(t)&&context.documentId)openDetail(context.documentId);});
  }
  function createForm(){
   const s=state,available=s.createOptions;
@@ -123,6 +123,7 @@ export function createDocumentsController({container,dialog,activeAppointment}){
    const d=await query("detail",{documentId:id});
    if(!current(t)||modalRun!==mt)return;
    detail=d;renderDetail();
+   if(d.document.notificationVersion)noticeCall({appointmentId:state.appointment.id,action:"markRead",payload:{kind:"document",id,seenVersion:d.document.notificationVersion}}).catch(()=>{});
   }catch(e){if(current(t)&&modalRun===mt)open("Document unavailable",'<p class="directory-error">'+esc(error(e))+'</p>',btn("Close","close"));}
  }
  function renderDetail(){

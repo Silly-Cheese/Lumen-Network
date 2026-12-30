@@ -9,11 +9,12 @@ import { resolve,extname } from "node:path";
 import { createRequire } from "node:module";
 import { MemoryDB } from "./memory-db.mjs";
 import { createDocumentService } from "../functions/documents-service.mjs";
+import { createActionService } from "../functions/actions-service.mjs";
 const require=createRequire(import.meta.url),{chromium}=require("playwright");
 const root=fileURLToPath(new URL("../docs/",import.meta.url));
 const db=new MemoryDB();
 const deps={db,FieldPath:{documentId:()=>"_id"},FieldValue:{serverTimestamp:()=>({toDate:()=>new Date("2026-12-29T12:00:00Z")})}};
-const service=createDocumentService(deps);
+const service=createDocumentService(deps),actions=createActionService(deps);
 const faculty={role:"faculty_representative",scopeType:"chapter",scopeId:"c1",scopeLabel:"Example High School",status:"active"};
 const dr={role:"district_representative",scopeType:"district",scopeId:"d1",scopeLabel:"Example district",status:"active"};
 for(const [uid,a] of [["faculty",faculty],["dr",dr]]){
@@ -64,6 +65,7 @@ async function page(uid,width=1280,height=800){
   try{
    if(name==="networkDocuments")return {ok:true,data:await service.readDocuments(req)};
    if(name==="networkManageDocuments")return {ok:true,data:await service.writeDocuments(req)};
+   if(name==="networkManageActions")return {ok:true,data:await actions.writeActions(req)};
    if(name==="networkDirectory")return {ok:true,data:{items:[{id:"c1",name:"Example High School",districtId:"d1"}],nextCursor:null}};
    throw new Error("Unexpected mock function "+name);
   }catch(e){return {ok:false,code:e.code||"internal",message:e.message};}

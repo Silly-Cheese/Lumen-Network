@@ -31,12 +31,12 @@ class Ref {
 class Query {
   constructor(db,path,filters=[],after=null,limit=Infinity){Object.assign(this,{db,path,filters,after,max:limit});}
   doc(id){return new Ref(this.db,this.path+"/"+(id||"id"+String(++this.db.sequence).padStart(4,"0")))}
-  where(k,o,v){assert.ok(["==","array-contains"].includes(o));return new Query(this.db,this.path,[...this.filters,[k,o,v]],this.after,this.max)}
+  where(k,o,v){assert.ok(["==","array-contains","in"].includes(o));return new Query(this.db,this.path,[...this.filters,[k,o,v]],this.after,this.max)}
   orderBy(){return this;}
   startAfter(id){return new Query(this.db,this.path,this.filters,id,this.max)}
   limit(n){return new Query(this.db,this.path,this.filters,this.after,n)}
   snapshot(){
-    const docs=[...this.db.rows.keys()].filter(k=>k.startsWith(this.path+"/")&&k.split("/").length===this.path.split("/").length+1).map(k=>new Ref(this.db,k).snapshot()).filter(s=>this.filters.every(([k,o,v])=>o==="=="?s.data()[k]===v:Array.isArray(s.data()[k])&&s.data()[k].includes(v))&&(this.after===null||s.id>this.after)).sort((a,b)=>a.id.localeCompare(b.id)).slice(0,this.max);
+    const docs=[...this.db.rows.keys()].filter(k=>k.startsWith(this.path+"/")&&k.split("/").length===this.path.split("/").length+1).map(k=>new Ref(this.db,k).snapshot()).filter(s=>this.filters.every(([k,o,v])=>o==="=="?s.data()[k]===v:o==="in"?v.includes(s.data()[k]):Array.isArray(s.data()[k])&&s.data()[k].includes(v))&&(this.after===null||s.id>this.after)).sort((a,b)=>a.id.localeCompare(b.id)).slice(0,this.max);
     return {docs,empty:docs.length===0};
   }
 }

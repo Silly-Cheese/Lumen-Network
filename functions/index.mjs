@@ -6,12 +6,14 @@ import { DomainError } from "./domain.mjs";
 import { createDirectoryService } from "./service.mjs";
 import { createPeopleService } from "./people-service.mjs";
 import { createDocumentService } from "./documents-service.mjs";
+import { createActionService } from "./actions-service.mjs";
 
 initializeApp();
 const deps={db:getFirestore(),getAuth,FieldPath,FieldValue};
 const service=createDirectoryService(deps);
 const people=createPeopleService(deps);
 const documents=createDocumentService(deps);
+const actions=createActionService(deps);
 const OPTIONS={region:"us-central1",maxInstances:10,timeoutSeconds:30};
 function callable(handler){
   return onCall(OPTIONS,async req=>{
@@ -33,3 +35,6 @@ export const networkManagePeople=callable(people.writePeople);
 
 export const networkDocuments=callable(documents.readDocuments);
 export const networkManageDocuments=callable(documents.writeDocuments);
+
+export const networkActions=callable(actions.readActions);
+export const networkManageActions=callable(actions.writeActions);

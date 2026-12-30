@@ -115,7 +115,7 @@ export function createDocumentService({db,FieldPath,FieldValue}){
     const revisionNumber=reviewer?r.sharedRevision:r.currentRevision;
     const revision=body(await tx.get(ref.collection("revisions").doc(revisionId(revisionNumber))),"Current revision");
     if(reviewer&&revision.submitted!==true)fail("permission-denied","This revision has not been submitted.");
-    return {document:{...summary(ref.id,r,p,c),url:revision.fields.url,note:revision.fields.note,reviewNote:revision.reviewNote||"",reviewedAt:iso(revision.reviewedAt),submittedAt:iso(revision.submittedAt),revisionCreatedAt:iso(revision.createdAt),...(reviewer&&!documentActions(p,r,c).review?{}:{version:r.version}),...(!reviewer&&r.sharedRevision&&r.currentRevision!==r.sharedRevision?{lastReviewNote:r.sharedReviewNote||""}:{})},revisions:visible.map(revView),nextCursor};
+    return {document:{...summary(ref.id,r,p,c),notificationVersion:r.sharedVersion||null,url:revision.fields.url,note:revision.fields.note,reviewNote:revision.reviewNote||"",reviewedAt:iso(revision.reviewedAt),submittedAt:iso(revision.submittedAt),revisionCreatedAt:iso(revision.createdAt),...(reviewer&&!documentActions(p,r,c).review?{}:{version:r.version}),...(!reviewer&&r.sharedRevision&&r.currentRevision!==r.sharedRevision?{lastReviewNote:r.sharedReviewNote||""}:{})},revisions:visible.map(revView),nextCursor};
    }
    fail("invalid-argument","Unknown Document Center query.");
   },{readOnly:true});
@@ -129,7 +129,7 @@ export function createDocumentService({db,FieldPath,FieldValue}){
     const id=safeId(payload.chapterId,"Chapter"),c=await chapter(tx,p,id);
     if(c.status==="archived")fail("failed-precondition","Archived chapter records are read-only.");
     const meta=metadataInput(p,payload.category,payload.committee,payload.visibility),fields=revisionInput(payload.fields),ref=docs.doc();
-    tx.create(ref,{chapterId:id,...meta,localAccessKeys:localAccessKeys(id,meta.category,meta.committee),reviewChapterId:null,pendingChapterId:null,current:fields,currentRevision:1,status:"draft",shared:null,sharedRevision:null,reviewStatus:"unsubmitted",sharedReviewNote:"",version:1,createdBy:p.uid,createdAt:ts(),updatedAt:ts()});
+    tx.create(ref,{chapterId:id,...meta,localAccessKeys:localAccessKeys(id,meta.category,meta.committee),reviewChapterId:null,pendingChapterId:null,current:fields,currentRevision:1,status:"draft",shared:null,sharedRevision:null,sharedVersion:null,localReviewKeys:[],reviewableNotice:false,reviewStatus:"unsubmitted",sharedReviewNote:"",version:1,createdBy:p.uid,createdAt:ts(),updatedAt:ts()});
     tx.create(ref.collection("revisions").doc(revisionId(1)),{number:1,fields,createdBy:p.uid,createdAt:ts(),submitted:false});
     auditWrite(tx,p,"document_create",ref.id,id,{revision:1,category:meta.category,visibility:meta.visibility});
     return {id:ref.id,version:1};
@@ -161,7 +161,7 @@ export function createDocumentService({db,FieldPath,FieldValue}){
     const current=body(await tx.get(rev),"Current revision");
     if(current.submitted)fail("failed-precondition","Create a new revision before resubmitting.");
     tx.update(rev,{submitted:true,submittedAt:ts(),submittedBy:p.uid,reviewStatus:"submitted",reviewNote:""});
-    tx.update(ref,{...common,status:"submitted",reviewStatus:"submitted",reviewChapterId:r.chapterId,pendingChapterId:r.chapterId,sharedRevision:r.currentRevision,shared:r.current,sharedUpdatedAt:ts(),sharedReviewNote:""});
+    tx.update(ref,{...common,status:"submitted",reviewStatus:"submitted",reviewChapterId:r.chapterId,pendingChapterId:r.chapterId,sharedRevision:r.currentRevision,sharedVersion:nextVersion,localReviewKeys:r.localAccessKeys,reviewableNotice:true,shared:r.current,sharedUpdatedAt:ts(),sharedReviewNote:""});
     auditWrite(tx,p,"document_submit",ref.id,r.chapterId,{revision:r.currentRevision});
    }else if(action==="review"){
     if(payload.revision!==r.sharedRevision)fail("aborted","This revision changed. Refresh before reviewing.");
@@ -169,22 +169,25 @@ export function createDocumentService({db,FieldPath,FieldValue}){
     const current=body(await tx.get(rev),"Submitted revision");
     if(!current.submitted||current.reviewStatus!=="submitted")fail("failed-precondition","This revision is no longer awaiting review.");
     tx.update(rev,{reviewStatus:result.decision,reviewNote:result.note,reviewedAt:ts(),reviewedBy:p.uid,reviewerRole:p.role});
-    tx.update(ref,{...common,status:result.decision,reviewStatus:result.decision,pendingChapterId:null,sharedReviewNote:result.note,sharedUpdatedAt:ts()});
+    tx.update(ref,{...common,status:result.decision,reviewStatus:result.decision,pendingChapterId:null,sharedVersion:nextVersion,sharedReviewNote:result.note,sharedUpdatedAt:ts()});
     auditWrite(tx,p,"document_review",ref.id,r.chapterId,{revision:r.sharedRevision,decision:result.decision});
    }else if(action==="withdraw"){
     const rev=ref.collection("revisions").doc(revisionId(r.sharedRevision));
     const current=body(await tx.get(rev),"Submitted revision");
     if(!current.submitted||current.reviewStatus!=="submitted")fail("failed-precondition","This revision is no longer awaiting review.");
     tx.update(rev,{reviewStatus:"withdrawn",withdrawnAt:ts(),withdrawnBy:p.uid});
-    tx.update(ref,{...common,status:"withdrawn",reviewStatus:"withdrawn",pendingChapterId:null,sharedUpdatedAt:ts()});
+    tx.update(ref,{...common,status:"withdrawn",reviewStatus:"withdrawn",pendingChapterId:null,sharedVersion:nextVersion,sharedUpdatedAt:ts()});
     auditWrite(tx,p,"document_withdraw",ref.id,r.chapterId,{revision:r.sharedRevision});
    }else if(action==="archive"){
-    tx.update(ref,{...common,status:"archived",preArchiveStatus:r.status,preArchiveReviewStatus:r.reviewStatus,...(r.sharedRevision?{reviewStatus:"archived",sharedUpdatedAt:ts()}:{}),archivedAt:ts()});
+    tx.update(ref,{...common,status:"archived",preArchiveStatus:r.status,preArchiveReviewStatus:r.reviewStatus,...(r.sharedRevision?{reviewStatus:"archived",sharedVersion:nextVersion,sharedUpdatedAt:ts()}:{}),archivedAt:ts()});
     auditWrite(tx,p,"document_archive",ref.id,r.chapterId);
    }else{
     if(!["draft","reviewed","changes_requested","withdrawn"].includes(r.preArchiveStatus))fail("failed-precondition","This record cannot be restored.");
-    tx.update(ref,{...common,status:r.preArchiveStatus,reviewStatus:r.preArchiveReviewStatus,...(r.sharedRevision?{sharedUpdatedAt:ts()}:{}),archivedAt:null,restoredAt:ts()});
+    tx.update(ref,{...common,status:r.preArchiveStatus,reviewStatus:r.preArchiveReviewStatus,...(r.sharedRevision?{sharedVersion:nextVersion,sharedUpdatedAt:ts()}:{}),archivedAt:null,restoredAt:ts()});
     auditWrite(tx,p,"document_restore",ref.id,r.chapterId);
+   }
+   if(["submit","review","withdraw"].includes(action)||r.sharedRevision&&["archive","restore"].includes(action)){
+    tx.set(db.collection("networkAccounts").doc(p.uid).collection("actionReceipts").doc(p.appointmentId).collection("items").doc("document-"+ref.id),{seenVersion:nextVersion,updatedAt:ts()});
    }
    return {id:ref.id,version:nextVersion};
   });

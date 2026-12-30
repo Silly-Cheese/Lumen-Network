@@ -1,6 +1,6 @@
 # Lumen Network
 
-Generation 4 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
+Generation 5 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
 
 ## What is implemented
 
@@ -18,7 +18,7 @@ Generation 2 adds server-backed directory management (not deployed yet):
 - Read-only scoped directory views for DR and chapter appointments.
 - Paginated directory lists, optimistic record versions, validation, archive safeguards, and audit entries.
 
-Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Generation 4 adds the linked Document Center, scoped submissions and review, meeting-minute records, and revision tracking. Service, finance, initiative and communications workflows remain future generations. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
+Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Generation 4 adds the linked Document Center, scoped submissions and review, meeting-minute records, and revision tracking. Generation 5 adds the Action Center, request threads and routing, announcements, and in-app notifications. Initiatives, school-held finances and impact tracking remain future generations. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
 
 ## Activation steps — Generation 8 only (do not deploy yet)
 
@@ -130,7 +130,7 @@ The existing Firestore rules intentionally continue to deny direct client access
 2. District and chapter management — complete in code.
 3. Leadership appointments, invitation management, committees and membership registers — complete in code.
 4. Linked Document Center, bylaws, meeting minutes and revision tracking — complete in code.
-5. Service Request Center, Action Center, escalation and communications.
+5. Service Request Center, Action Center, escalation and communications — complete in code.
 6. Initiatives, optional school-held contributions and impact records.
 7. Public Network presence, establishment applications and chapter discovery.
 8. Final integration, Academy/impact portfolio work as feasible, end-to-end validation, Firebase setup and deployment, and GitHub Pages activation.
@@ -200,3 +200,41 @@ Server-generated local-access keys select documents belonging to a chapter/role;
 Run `node --test tests/*.test.mjs` from the repository root or the existing npm test command. The 29 domain and service tests include mocked Firestore and Auth roles, URL validation, private records, committee boundaries, submission and correction cycles, stale updates, revision history, archive/restore, transfer-aware review queues, and pagination. The optional `tests/documents-browser-smoke.mjs` uses Playwright with a local static server and the actual document service backed by an in-memory Firestore mock; its Firebase imports are intercepted. Run it with Playwright and Chromium installed (set CHROMIUM_PATH if using a non-default binary). It could not be executed in the current environment because the browser binary is missing. It is separate from the Node test glob. No actual cloud connection was tested.
 
 Generation 8 must confirm the intended Firestore instance/edition and actual index availability with the selected project, validate the unchanged default-deny rules in the emulator, test the real browser and Firebase integration, and confirm student-record handling and provider permissions before production use. This generation assumes the existing native Firestore Admin SDK architecture and does not provision a database or deploy functions, rules, indexes, or hosting.
+
+ 
+## Generation 5: Action Center, announcements, and notifications
+
+### Requests and correspondence
+
+- Chapter liaisons (faculty, student and deputy representatives) may create operational requests and submit them to the current District Representative. Committee officers can draft and reply to requests belonging to their own committee, but the liaison submits them. A chapter without a currently assigned DR routes its submission directly to Network leadership. DRs can also create and submit district-origin requests to Network leadership.
+- Request categories are service project support, resources/materials, assistance/guidance, chapter collaboration, operational questions, general correspondence, and other requests. Each has a title, description, priority, optional target date, and optional HTTPS supporting document link. No mandatory due dates, recurring reports, formal approvals, or votes.
+- Drafts remain in the authorized originating workspace. Shared requests are visible to their origin, the currently assigned DR (for chapter requests), and Network leadership. When a chapter transfers, the former district loses access and stale DR handler assignments are not presented as current.
+- The handler can claim or release responsibility, change status (submitted/in progress/awaiting origin response/resolved), and record notes. The DR can escalate a chapter request; Network leadership can route eligible requests back to the current DR or take over a district-routed request. Network leadership and DRs retain oversight of shared conversation threads; only the current routing authority can manage status or claim the request. Assignments are informational, not access grants, and other authorized handlers can take responsibility. Network-level assignment names are last-claimed snapshots; they do not confer privileges if an appointment is later revoked.
+- Origins and authorized oversight personnel can reply to an open request. A reply from the origin while awaiting a response returns the request to in progress. A resolved request can be reopened by an authorized liaison or handler. Drafts and open requests can be withdrawn with history retained. Request threads are shared, not private messaging; do not enter individual student records or confidential information. This portal is not an emergency reporting service.
+
+### Announcements
+
+Network leadership can publish to the whole Network, a district, or a chapter. DRs can publish to their assigned district or an assigned chapter. Chapter liaisons can publish to their own chapter, including optional member accounts. Local chapter notices are not automatically shared upward. Network leadership may retract non-local announcements; the originating scope can edit/retract its own announcement, with a fixed audience. A former district's chapter-targeted notice is no longer displayed to that chapter after transfer. General members may read only announcements addressed to their current workspace, not operating requests or document records. Announcements are not public postings or emails.
+
+### In-app notifications
+
+The Notifications page has separate feeds for request updates, submitted document updates, and announcements; members have only announcements. It shows the latest visible update version per item, not a separate push notification for every event. Unread/read status is stored per account and selected appointment. Opening an item acknowledges the version actually viewed; later activity remains unread. Users can also mark a loaded update read explicitly. The actor's own changes are marked read in that appointment. Draft requests and private/unsubmitted document revisions do not notify district or Network reviewers. Document notifications preserve the shared event version instead of exposing the version of a newer private draft. Click a document notification to open its Document Center record.
+
+Notifications are **in-app only**. No email, SMS, or push delivery is implemented or sent. Search, status filters, and the unread filter apply to loaded pages. Pages are scoped and server-paginated; the UI sorts loaded updates by last update, not a global newest-first index. There are no fabricated unread totals.
+
+### Server-only data model
+
+| Collection | Purpose |
+| --- | --- |
+| networkRequests/{requestId} | Origin, routing, request fields, status, handler, version, live scope projection keys |
+| networkRequests/{requestId}/thread/{eventId} | Append-only replies and status/routing/assignment events |
+| networkAnnouncements/{announcementId} | Origin, audience, notice fields, publish/retract status, version |
+| networkAccounts/{uid}/actionReceipts/{appointmentId}/items/{kind-id} | Last seen version for request, announcement, or shared document update |
+| networkDocuments/{documentId} | Additional shared event version and local-review projection keys, set only at shared events |
+| networkAuditLogs/{id} | Actor appointment, operation and affected record, without logging conversation bodies, announcement text or supporting links |
+
+The callable Functions `networkActions` and `networkManageActions` revalidate the authenticated, verified account and canonical active role on every request. District feed pagination uses live chapter assignment, not a cached district on an old request. Server-derived query keys select records for a role; independent scope checks also apply to list results, details, replies, mutations and mark-read calls. Changes to records, threads, audit logs and actor read receipts are transactional, with optimistic versions to reject stale changes. Existing direct Firestore client rules are unchanged, so these collections remain denied at the client boundary.
+
+### Verification
+
+The Node suite now has 36 passing automated domain/service tests using the in-memory Firestore/role stand-ins. New tests exercise committee separation, liaison submission, central and district routing, transfer/revocation, stale mutations, handler assignments, thread history, announcement audience/retraction, per-appointment notification receipts, document-draft privacy, pagination and invalid inputs. Optional local mock browser smoke tests are in `tests/actions-browser-smoke.mjs` and `tests/documents-browser-smoke.mjs`; Chromium is unavailable in the current workspace, so they are not reported as passed. Generation 8 must test the actual Firebase instance, query/index availability, security rules, access, notification and browser behavior before collecting real records. No Firebase resources, email, rules, functions, indexes or hosting have been deployed.
