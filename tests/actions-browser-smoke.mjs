@@ -91,6 +91,7 @@ async function page(uid,width=1280,height=800){
 
 const dialog=p=>p.locator("#action-dialog");
 const click=(p,name)=>p.getByRole("button",{name,exact:true}).click();
+const clickDialog=(p,name)=>dialog(p).getByRole("button",{name,exact:true}).click();
 try{
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:["--no-sandbox"]});
  const school=await page("faculty");
@@ -134,7 +135,7 @@ try{
  await dialog(central).locator("[name=title]").fill("Chapter notice");
  await dialog(central).locator("[name=message]").fill("Service project resources are ready.");
  await dialog(central).locator("[name=confirm]").check();
- await click(central,"Publish announcement");
+ await clickDialog(central,"Publish announcement");
  await dialog(central).getByText("Service project resources are ready.",{exact:true}).waitFor();
  await click(central,"Close");
  const student=await page("member",390,844);

@@ -97,6 +97,7 @@ async function page(uid,width=1280,height=800){
 
 const dialog=p=>p.locator("#program-dialog");
 const click=(p,name)=>p.getByRole("button",{name,exact:true}).click();
+const clickDialog=(p,name)=>dialog(p).getByRole("button",{name,exact:true}).click();
 try{
  browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:["--no-sandbox"]});
  const school=await page("faculty");
@@ -123,7 +124,7 @@ try{
  await dialog(school).locator("[name=count]").fill("7");
  await dialog(school).locator("[name=description]").fill("Aggregate voluntary contributions");
  await dialog(school).locator("[name=date]").fill("2027-01-15");
- await click(school,"Record transaction");
+ await clickDialog(school,"Record transaction");
  await dialog(school).getByText("$14.00",{exact:true}).waitFor();
  await click(school,"Close");
  await click(school,"Resource log");
@@ -132,7 +133,7 @@ try{
  await dialog(school).locator("[name=quantity]").fill("20");
  await dialog(school).locator("[name=unit]").fill("kits");
  await dialog(school).locator("[name=date]").fill("2027-01-15");
- await click(school,"Record resource");
+ await clickDialog(school,"Record resource");
  await dialog(school).getByText("20 kits",{exact:true}).waitFor();
  await click(school,"Close");
  const central=await page("admin");
