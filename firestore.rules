@@ -1,0 +1,40 @@
+rules_version = '2';
+// Generation 1 data model:
+// networkAccounts/{uid}: status ("active" or "suspended"), displayName (string).
+// networkAccounts/{uid}/appointments/{appointmentId}: role, scopeType,
+// scopeId, scopeLabel, status. These are administrator-provisioned documents.
+// Account and appointment documents may only be read by their verified owner.
+// All client writes and all other paths are denied. Future operational collections
+// must be added explicitly with their own scoped authorization and validation.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    function isVerified() {
+      return isAuthenticated() && request.auth.token.email_verified == true;
+    }
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+    function accountIsActive(uid) {
+      return exists(/databases/$(database)/documents/networkAccounts/$(uid)) &&
+        get(/databases/$(database)/documents/networkAccounts/$(uid)).data.status == "active";
+    }
+
+    match /networkAccounts/{uid} {
+      // Owner can get their own state, but cannot enumerate accounts.
+      allow get: if isOwner(uid);
+      allow list, create, update, delete: if false;
+
+      match /appointments/{appointmentId} {
+        // Queries are scoped to the owner's own subcollection.
+        allow read: if isOwner(uid) && accountIsActive(uid);
+        allow create, update, delete: if false;
+      }
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

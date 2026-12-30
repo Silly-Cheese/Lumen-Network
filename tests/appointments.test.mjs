@@ -1,0 +1,12 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validAppointment, activeAppointments, canConfigureDistricts, roleTitle, modulePlan } from "../docs/assets/appointments.mjs";
+const admin = {id:"a",role:"executive_admin",scopeType:"network",scopeId:"network",scopeLabel:"Lumen Network",status:"active"};
+const director = {...admin, id:"b", role:"chapter_operations_director"};
+const dr = {...admin,id:"c",role:"district_representative",scopeType:"district",scopeId:"D-001",scopeLabel:"Northeastern Oklahoma"};
+const student = {...admin,id:"d",role:"student_representative",scopeType:"chapter",scopeId:"C-001",scopeLabel:"Example Chapter"};
+test("valid scoped appointments",()=>{ assert.ok(validAppointment(admin));assert.ok(validAppointment(director));assert.ok(validAppointment(dr));assert.ok(validAppointment(student)); });
+test("only leadership above DR receives district management presentation",()=>{assert.ok(canConfigureDistricts(admin));assert.ok(canConfigureDistricts(director));assert.equal(canConfigureDistricts(dr),false);assert.equal(canConfigureDistricts(student),false);});
+test("reject malformed or inactive appointments",()=>{for(const a of [null,{}, {...admin,role:"unknown"}, {...admin,status:"revoked"}, {...admin,scopeType:"chapter"}, {...admin,scopeId:"other"}, {...dr,scopeId:""}, {...student,scopeLabel:""}, {...admin,role:"toString"}])assert.equal(validAppointment(a),false);});
+test("filter multiple appointments without privilege escalation",()=>{assert.deepEqual(activeAppointments([admin,dr,{...director,status:"suspended"}]).map(a=>a.id),["a","c"]);assert.equal(roleTitle(dr),"District Representative");});
+test("role-specific future modules",()=>{assert.ok(modulePlan(admin).some(x=>x.name==="Districts"));assert.ok(!modulePlan(dr).some(x=>x.name==="Districts"));assert.ok(!modulePlan(student).some(x=>x.name==="Districts"));assert.deepEqual(modulePlan(null),[]);});
