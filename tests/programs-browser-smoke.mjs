@@ -141,8 +141,16 @@ try{
  await central.locator('.nav-item[data-page="portfolio"]').click();
  await central.getByRole("button",{name:"Open portfolio",exact:true}).waitFor();
  await click(central,"Open portfolio");
- await central.getByText("School supplies initiative",{exact:true}).waitFor();
- assert.equal(await central.getByText("Aggregate voluntary contributions",{exact:true}).count(),0);
+ // The read-only portfolio title is rendered in a cell alongside its category.
+ // Assert the actual initiative row (rather than exact combined cell text).
+ const initiativeRow=central.getByRole("row").filter({has:central.getByRole("cell",{name:/^School supplies initiative\s*Community service$/})});
+ await initiativeRow.waitFor({state:"visible"});
+ assert.equal(await initiativeRow.count(),1);
+ const portfolioCells=initiativeRow.getByRole("cell");
+ assert.equal(await portfolioCells.nth(2).innerText(),"1");
+ assert.equal(await portfolioCells.nth(3).innerText(),"3 h");
+ assert.equal(await portfolioCells.nth(4).innerText(),"20");
+ assert.equal(await central.getByText("Aggregate voluntary contributions",{exact:false}).count(),0);
  const member=await page("member",390,844);
  assert.equal(await member.locator("#finance-nav").isVisible(),false);
  await click(member,"School supplies initiative");
