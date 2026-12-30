@@ -1,0 +1,18 @@
+{
+  "name": "lumen-network-release-checks",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "scripts": {
+    "check": "node scripts/check-release.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node scripts/run-browser-smokes.mjs",
+    "test:emulator": "npx -y firebase-tools@latest emulators:exec --only auth,firestore,functions --project demo-lumen-network \"node --test --test-concurrency=1 tests/firestore-rules.emulator.mjs tests/callables.emulator.mjs\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "firebase": "13.5.1",
+    "playwright": "^1.56.1"
+  }
+}

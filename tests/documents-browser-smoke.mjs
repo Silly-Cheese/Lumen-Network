@@ -41,6 +41,7 @@ const user={uid:globalThis.__mockUid,email:globalThis.__mockUid+"@example.test",
 const auth={currentUser:user};
 export const getAuth=()=>auth;
 export function onAuthStateChanged(auth,cb){queueMicrotask(()=>cb(auth.currentUser));return ()=>{}}
+export const browserSessionPersistence={};export const setPersistence=async()=>{};
 export const signInWithEmailAndPassword=async()=>{},sendPasswordResetEmail=async()=>{},sendEmailVerification=async()=>{},signOut=async()=>{},reload=async()=>{},getIdToken=async()=>{};
 `;
 const mockFirestore=`

@@ -38,6 +38,7 @@ const uid=globalThis.__uid;
 const auth={currentUser:uid?{uid,email:uid+"@example.test",emailVerified:true,displayName:uid}:null};
 export const getAuth=()=>auth;
 export const onAuthStateChanged=(auth,cb)=>{queueMicrotask(()=>cb(auth.currentUser));return ()=>{}};
+export const browserSessionPersistence={};export const setPersistence=async()=>{};
 export const signInWithEmailAndPassword=async()=>{},sendPasswordResetEmail=async()=>{},sendEmailVerification=async()=>{},signOut=async()=>{},reload=async()=>{},getIdToken=async()=>{};
 `;
 const firestoreSdk=`
@@ -71,7 +72,7 @@ async function newPage(uid,width=1280){
  await page.route("**/*",route=>{
   const url=route.request().url();if(url.startsWith(origin+"/"))return route.continue();
   const module=url.split("/").at(-1),body=mocks[module];
-  if(url.startsWith("https://www.gstatic.com/firebasejs/")&&body)return route.fulfill({status:200,contentType:"text/javascript",body});
+  if(url.startsWith("https://www.gstatic.com/firebasejs/")&&body)return route.fulfill({status:200,contentType:"text/javascript",headers:{"Access-Control-Allow-Origin":"*"},body});
   return route.abort();
  });
  await page.goto(origin+(uid?"/portal.html":"/"));

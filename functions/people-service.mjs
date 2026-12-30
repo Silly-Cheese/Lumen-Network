@@ -58,6 +58,8 @@ export function createPeopleService({db,getAuth,FieldPath,FieldValue}){
     const scoped=[];
     for(const s of visible){
       const x=s.data();
+      // Network oversight must not expose optional student-member invitations.
+      if(!canAppoint(p,x.role))continue;
       if(p.scope==="network"){scoped.push(s);continue;}
       if(x.creatorAppointmentId!==p.appointmentId)continue;
       if(p.scope==="chapter"&&x.scopeType==="chapter"&&x.scopeId===p.scopeId){scoped.push(s);continue;}
@@ -104,9 +106,9 @@ export function createPeopleService({db,getAuth,FieldPath,FieldValue}){
   const ref=chapterRef.collection("leadership").doc(role),s=await tx.get(ref),x=s.exists?s.data():null;
   return {ref,record:x,version:x?.version||0,previousUid:x?.status==="active"?x.uid:null,scope,scopeId,label:c.name,appointmentId:chapterAppointmentId(scopeId,role)};
  }
- async function readLimit(tx,uid){
-  const ref=limits.doc(uid),snap=await tx.get(ref),old=snap.exists?snap.data():null,count=old?.day===day()?old.count:0;
-  if(!Number.isSafeInteger(count)||count>=30)fail("resource-exhausted","Daily invitation limit reached. Try again later.");
+ async function readLimit(tx,uid,dayKey){
+  const ref=limits.doc(uid),snap=await tx.get(ref),old=snap.exists?snap.data():null,count=old?.day===dayKey?old.count:0;
+  if(!Number.isSafeInteger(count)||count<0||count>=30)fail("resource-exhausted","Daily invitation limit reached. Try again later.");
   return {ref,count};
  }
  async function ensureAuth(input){
@@ -130,21 +132,22 @@ export function createPeopleService({db,getAuth,FieldPath,FieldValue}){
  }
  async function invite(req,aid,payload){
   const input=inviteInput(payload);
-  // Check scope and slot version before any side effect outside Firestore.
-  // If Auth creation succeeds but a later transaction conflicts, the unprovisioned
-  // Auth account has no Network grant; it may be retried safely by leadership.
+  // Reserve the daily attempt before any Auth lookup/creation. Concurrent
+  // requests cannot bypass the quota via a slot/version race. Failed attempts
+  // after reservation count too; an orphan Auth account grants no Network access.
+  const dayKey=day();
   await db.runTransaction(async tx=>{
    const p=await principal(tx,req,aid);
    const slot=await resolveSlot(tx,p,input.role,input.scopeId,input.memberId);
    assertSlotVersion(slot.version,input.expectedVersion);
-   await readLimit(tx,p.uid);
-  },{readOnly:true});
+   const limiter=await readLimit(tx,p.uid,dayKey);
+   tx.set(limiter.ref,{day:dayKey,count:limiter.count+1,updatedAt:ts()});
+  });
   const target=await ensureAuth(input),uid=safeId(target.user.uid,"Invited account");
   return db.runTransaction(async tx=>{
    const p=await principal(tx,req,aid),slot=await resolveSlot(tx,p,input.role,input.scopeId,input.memberId);
    assertSlotVersion(slot.version,input.expectedVersion);
    if(uid===p.uid&&p.scope!=="network")fail("permission-denied","You cannot appoint yourself to another local position.");
-   const limiter=await readLimit(tx,p.uid);
    const ar=accounts.doc(uid),a=await tx.get(ar);
    if(a.exists&&a.data().status!=="active")fail("failed-precondition","The existing Network account is not active.");
    const apptRef=ar.collection("appointments").doc(slot.appointmentId),newAppt=await tx.get(apptRef);
@@ -172,7 +175,6 @@ export function createPeopleService({db,getAuth,FieldPath,FieldValue}){
    const setupRequired=target.created||target.user.emailVerified!==true;
    const ref=invites.doc();
    tx.create(ref,{email:input.email,displayName,recipientUid:uid,role:input.role,scopeType:slot.scope,scopeId:slot.scopeId,scopeLabel:slot.label,memberId:slot.memberId||null,recipientAppointmentId:slot.appointmentId,createdBy:p.uid,creatorAppointmentId:p.appointmentId,setupRequired,dispatchStatus:setupRequired?"not_requested":"existing_account",createdAt:ts()});
-   tx.set(limiter.ref,{day:day(),count:limiter.count+1,updatedAt:ts()});
    auditWrite(tx,p,"invite_assign",slot.scope,slot.scopeId,{role:input.role,recipientUid:uid,previousUid:slot.previousUid||null,invitationId:ref.id});
    return {invitationId:ref.id,setupRequired,displayName};
   });

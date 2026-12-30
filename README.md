@@ -1,6 +1,6 @@
 # Lumen Network
 
-Generation 7 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
+Generation 8 — release candidate for the standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
 
 ## What is implemented
 
@@ -18,9 +18,11 @@ Generation 2 adds server-backed directory management (not deployed yet):
 - Read-only scoped directory views for DR and chapter appointments.
 - Paginated directory lists, optimistic record versions, validation, archive safeguards, and audit entries.
 
-Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Generation 4 adds the linked Document Center, scoped submissions and review, meeting-minute records, and revision tracking. Generation 5 adds the Action Center, request threads and routing, announcements, and in-app notifications. Generation 6 adds voluntary initiatives, aggregate impact portfolios, local financial ledgers and resource records. Generation 7 adds the public landing page, discovery directory, school-approved recognition and impact listings, and establishment applications. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
+Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Generation 4 adds the linked Document Center, scoped submissions and review, meeting-minute records, and revision tracking. Generation 5 adds the Action Center, request threads and routing, announcements, and in-app notifications. Generation 6 adds voluntary initiatives, aggregate impact portfolios, local financial ledgers and resource records. Generation 7 adds the public landing page, discovery directory, school-approved recognition and impact listings, and establishment applications. Generation 8 hardens the release, adds rules/index configuration and isolated validation workflows, and provides the production activation guide. **The Firebase project and Pages must still be configured and deployed by an authorized operator after validation.** See [LAUNCH.md](LAUNCH.md).
 
-## Activation steps — Generation 8 only (do not deploy yet)
+## Activation overview — Generation 8
+
+Use [LAUNCH.md](LAUNCH.md) as the authoritative step-by-step checklist. Do not deploy or collect real records until the required checks and project prerequisites pass; the commands below are an overview.
 
 ### 1. Firebase project
 
@@ -36,7 +38,8 @@ From the repository root on Windows PowerShell:
 ```powershell
 npx.cmd -y firebase-tools@latest login
 npm.cmd --prefix functions install
-npx.cmd -y firebase-tools@latest deploy --only firestore:rules,functions --project lumen-network-cb42e
+npx.cmd -y firebase-tools@latest deploy --only firestore:rules,firestore:indexes --project lumen-network-cb42e
+npx.cmd -y firebase-tools@latest deploy --only functions --project lumen-network-cb42e
 ```
 
 Review Firebase's public client API key restrictions; the web configuration is not an administrator credential. Never commit service-account keys.
@@ -133,7 +136,7 @@ The existing Firestore rules intentionally continue to deny direct client access
 5. Service Request Center, Action Center, escalation and communications — complete in code.
 6. Initiatives, optional school-held contributions and impact records — complete in code.
 7. Public Network presence, establishment applications and chapter discovery — complete in code.
-8. Final integration, Academy/impact portfolio work as feasible, end-to-end validation, Firebase setup and deployment, and GitHub Pages activation.
+8. Final code/security review, release preflight, rules and index configuration, emulator/browser test workflow, and launch documentation — release candidate. Live validation and activation require authorized project access.
 
 Cloud Functions deployment requires a compatible Firebase billing configuration; review pricing, budgets, and production runtime configuration at final rollout. No billing or cloud resources are created in this generation.
 
@@ -148,7 +151,7 @@ Cloud Functions deployment requires a compatible Firebase billing configuration;
 - Releases and replacements revoke only the matching appointment, not the person's account or unrelated appointments. The authoritative slot is checked on every operational call; only an executive bootstrap is provisioned manually.
 
 ### Account invitations and registers
-Inviting a person assigns a scope-specific appointment, not a public signup or an election. New Auth users receive a randomly generated password that is never exposed or stored in Firestore. The inviter can explicitly request a Firebase password-reset email for password setup. The UI records whether Firebase's request succeeded; it cannot confirm inbox delivery. Requests are limited to 30 invitations per actor per UTC day and one email request per invitation per minute on the server (Firebase also applies its own Auth quotas). If an Auth user is created but the subsequent Firestore transaction fails, the user has no Network appointment from that attempt; the administrator may retry. If an account already has verified credentials, send a separate personal notification to let the recipient know they have a new appointment.
+Inviting a person assigns a scope-specific appointment, not a public signup or an election. New Auth users receive a randomly generated password that is never exposed or stored in Firestore. The inviter can explicitly request a Firebase password-reset email for password setup. The UI records whether Firebase's request succeeded; it cannot confirm inbox delivery. Requests are limited to 30 attempted invitations per actor per UTC day (the attempt is reserved before Auth operations, even if a later transaction fails) and one email request per invitation per minute on the server (Firebase also applies its own Auth quotas). If an Auth user is created but the subsequent Firestore transaction fails, the user has no Network appointment from that attempt; the administrator may retry. If an account already has verified credentials, send a separate personal notification to let the recipient know they have a new appointment.
 
 Membership is a separate local register. Names, optional grades 9–12, committee membership and active/departed/graduated status are entered individually or in batches of up to 50. Optional member accounts can be linked or released; graduating or departing revokes the linked member appointment but retains the register record. No school dues are collected, no member account is mandatory, and no service-hour quotas or renewals are imposed. Leadership and roster records are independent: appointing an officer does not automatically add a student to the membership register.
 
@@ -328,3 +331,24 @@ New Functions: `networkPublic` (only public directory and intake status), `netwo
 ### Verification
 
 Run `node --test tests/*.test.mjs` with the existing functions test script. Generation 7 adds eight passing service/domain tests covering fail-closed intake, App Check presence, validation, idempotency/daily limits, canonical district routing, review permissions, duplication guards, transactional establishment, redaction, faculty consent/central publishing, public allowlisted projection, transfer and inactivity suppression, revisions, withdrawal, and pagination. All 53 tests pass against the in-memory stand-in; this does not establish real Firebase security or deployment readiness. Optional `tests/public-browser-smoke.mjs` exercises the public and portal flows with intercepted Firebase SDK imports and in-memory services. All previous browser smoke scripts now target `/portal.html`. The available Chromium launcher cannot find its browser executable in this environment, so browser smoke tests are not reported as passing. Firebase configuration, rules, indexes, Functions deployment, Pages activation and live browser integration remain for Generation 8; no production resources, accounts, applications, emails or deployments were created.
+
+
+## Generation 8: Release candidate and final verification
+
+**Start with [LAUNCH.md](LAUNCH.md).** This generation is a source-code release candidate, not a claim of production readiness. The verified dependency-free test run has 55 passing service/domain tests, and the release preflight checks the Firebase project ID, 16 callable names, JavaScript syntax, local frontend assets, CSP, indexes and default-deny rules. The repository also contains true Firestore Rules and Auth/Functions/Firestore emulator integration tests plus four intercepted-SDK browser smoke scripts. These require dependencies, Java 25 and Chromium respectively; use the validation workflow or the launch guide. The actual Firestore edition, index deployment and rule compiler must be verified with the intended Firebase project by an authorized operator. A passing emulator test is not proof of production behavior.
+
+### Hardened controls
+
+- General member invitations no longer appear in Network-level invitation history. Authorized local roster managers retain their own invitation records; leadership assignments are visible according to appointing authority.
+- Invitation attempt rate is reserved transactionally **before** any Firebase Auth lookup/create, preventing concurrent stale-slot requests from skipping the attempt quota. Failed attempts after reservation count. Existing Auth accounts do not receive access without a valid Network grant.
+- New sign-in sessions use tab/session persistence instead of indefinite local persistence. Access refresh, sign-out and workspace switches clear previous portal and dialog DOM; browser session cleanup does not erase separate screenshots, DevTools captures or external copies.
+- Public and portal pages use a restrictive meta Content Security Policy, external module bootstraps and no-referrer metadata. GitHub Pages does not provide application-controlled response headers; the meta policy is defense in depth, not frame-embedding protection or a substitute for escaping. Verify the live Firebase SDK and reCAPTCHA after setup; update permitted hosts deliberately for a new custom domain.
+- Callable capacity is limited during the pilot (3 instances for protected operations, 2 for each public callable, concurrency 10). This is not a spending cap. Cloud logging, monitoring, actual quotas and billing alerts must be configured before release.
+- The Firestore rules preserve verified owner-only account and account-active appointment reads; all direct client writes and operational paths remain denied. The index configuration uses default single-field indexes for filter + document-ID queries and exempts selected unqueried private/free-text fields. Never blindly remove existing project indexes; check actual edition and current index inventory.
+- Public intake remains off by default and needs the reCAPTCHA site key plus enforced App Check. There is no public account registration, no payment processing, and no formal voting, membership renewal, mandatory service hours or student-facing monetary enforcement.
+
+### Validation commands
+
+Run `npm test` and `npm run check` with Node 22 or newer (no npm installation is required for these two scripts). With the root and Functions dependencies installed, Java 25 and the Firebase CLI downloaded, `npm run test:emulator` targets only the disposable `demo-lumen-network` project via loopback. With Playwright Chromium installed, `npm run test:browser` runs the four local mocked browser workflows. These operations are not deployments. No production authentication credentials, live student records, or reCAPTCHA secrets belong in the repository or the tests.
+
+See [SECURITY_AUDIT.json](SECURITY_AUDIT.json) for the source review and remaining risks. No Academy integration is added in this generation: Network remains separate from Lumen Connect and its Academy to avoid unapproved cross-project identity or data sharing.

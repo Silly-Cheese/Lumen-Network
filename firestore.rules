@@ -1,11 +1,21 @@
 rules_version = '2';
-// Generation 1 data model:
-// networkAccounts/{uid}: status ("active" or "suspended"), displayName (string).
-// networkAccounts/{uid}/appointments/{appointmentId}: role, scopeType,
-// scopeId, scopeLabel, status. These are administrator-provisioned documents.
-// Account and appointment documents may only be read by their verified owner.
-// All client writes and all other paths are denied. Future operational collections
-// must be added explicitly with their own scoped authorization and validation.
+// ===============================================================
+// Lumen Network — reviewed default-deny rule prototype, Generation 8
+// ===============================================================
+// networkAccounts/{uid}: Auth UID key; status (active/suspended),
+//   displayName (string, <=140), optional createdAt (timestamp).
+// networkAccounts/{uid}/appointments/{appointmentId}: server-issued
+//   role, scopeType, scopeId, scopeLabel, status; optional memberId,
+//   assignedBy, revokedBy and timestamps. Only the verified account
+//   owner needs these records to render their own workspace selector.
+//   Neither the account owner nor any other Web SDK client may write.
+// All other collections/subcollections are server-only: schools,
+// districts, leadership, membership, invitations, documents/revisions,
+// requests/threads, notices/receipts, initiatives/participation/impact,
+// financial/resource ledgers, establishment intake, profiles, audit,
+// settings, claim and rate-limit records. Public discovery uses a
+// callable projection, NEVER direct Firestore access.
+// ===============================================================
 service cloud.firestore {
   match /databases/{database}/documents {
     function isAuthenticated() {
@@ -22,17 +32,25 @@ service cloud.firestore {
         get(/databases/$(database)/documents/networkAccounts/$(uid)).data.status == "active";
     }
 
+    // A verified owner may check even a suspended account's status
+    // to display useful access feedback. No users may enumerate accounts.
     match /networkAccounts/{uid} {
-      // Owner can get their own state, but cannot enumerate accounts.
       allow get: if isOwner(uid);
-      allow list, create, update, delete: if false;
+      allow list: if false;
+      allow create, update, delete: if false;
 
+      // No recursive wildcard here: actionReceipts and all future
+      // subcollections remain server-only. Canonical role/scope and
+      // assignment checks are independently enforced by callables.
       match /appointments/{appointmentId} {
-        // Queries are scoped to the owner's own subcollection.
         allow read: if isOwner(uid) && accountIsActive(uid);
         allow create, update, delete: if false;
       }
     }
+
+    // No write validators are necessary at the client boundary because
+    // every client create/update/delete is denied, including admin roles.
+    // Admin SDK bypasses these rules; server validation is indispensable.
     match /{document=**} {
       allow read, write: if false;
     }

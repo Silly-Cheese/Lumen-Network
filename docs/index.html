@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#15263b">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net; style-src 'self' 'unsafe-inline' https://www.gstatic.com; img-src 'self' data: https://www.gstatic.com https://www.google.com https://www.recaptcha.net; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://us-central1-lumen-network-cb42e.cloudfunctions.net https://www.google.com https://www.recaptcha.net https://www.gstatic.com; frame-src https://www.google.com https://www.recaptcha.net https://lumen-network-cb42e.firebaseapp.com; font-src 'self' https://fonts.gstatic.com; object-src 'none'; base-uri 'self'; form-action 'self'; worker-src 'self' blob:">
   <meta name="description" content="Lumen Network connects school chapters committed to student leadership, community service and meaningful collaboration.">
   <meta name="referrer" content="no-referrer">
   <title>Lumen Network | The Lumen Foundation</title>
@@ -82,11 +83,6 @@
   </main>
   <footer class="public-footer"><div class="public-wrap"><a class="portal-brand" href="./"><img src="./assets/lumen-mark.svg" alt="" width="36" height="36"><div><span>THE LUMEN FOUNDATION</span><strong>Lumen Network</strong></div></a><p>© Lumen Foundation</p><a href="./portal.html">Sign in to the Network portal →</a></div></footer>
   <noscript><p class="noscript">JavaScript is required for the live directory and applications. The information above remains available without signing in.</p></noscript>
-  <script type="module">
-    import("./assets/public.mjs").catch(()=>{
-      document.getElementById("public-directory-status").textContent="The chapter directory is unavailable. Reload the page to try again.";
-      document.getElementById("intake-status").textContent="Application availability could not be verified. Reload the page to try again.";
-    });
-  </script>
+  <script type="module" src="./assets/public-bootstrap.mjs"></script>
 </body>
 </html>

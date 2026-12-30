@@ -20,7 +20,7 @@ const actions=createActionService(deps);
 const initiatives=createInitiativeService(deps);
 const finances=createFinanceService(deps);
 const expansion=createPublicService(deps);
-const OPTIONS={region:"us-central1",maxInstances:10,timeoutSeconds:30};
+const OPTIONS={region:"us-central1",maxInstances:3,concurrency:10,timeoutSeconds:30};
 function callable(handler,options={}){
   return onCall({...OPTIONS,...options},async req=>{
     try{return await handler(req);}
@@ -50,7 +50,7 @@ export const networkManageInitiatives=callable(initiatives.writeInitiatives);
 export const networkFinances=callable(finances.readFinances);
 export const networkManageFinances=callable(finances.writeFinances);
 
-export const networkPublic=callable(expansion.publicRead,{maxInstances:5});
-export const networkSubmitEstablishment=callable(expansion.submit,{enforceAppCheck:true,maxInstances:3});
+export const networkPublic=callable(expansion.publicRead,{maxInstances:2});
+export const networkSubmitEstablishment=callable(expansion.submit,{enforceAppCheck:true,maxInstances:2});
 export const networkExpansion=callable(expansion.manageRead);
 export const networkManageExpansion=callable(expansion.manageWrite);

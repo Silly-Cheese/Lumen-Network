@@ -1,5 +1,5 @@
 import { auth, db } from "./firebase.mjs";
-import { signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification, onAuthStateChanged, signOut, reload, getIdToken } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { signInWithEmailAndPassword, setPersistence, browserSessionPersistence, sendPasswordResetEmail, sendEmailVerification, onAuthStateChanged, signOut, reload, getIdToken } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 import { doc, collection, getDocFromServer, getDocsFromServer } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
 import { activeAppointments, roleTitle } from "./appointments.mjs";
 import { createDirectoryController } from "./directory.mjs";
@@ -31,8 +31,17 @@ function message(id, text, error = false) {
   el.hidden = !text;
   el.classList.toggle("error", error);
 }
+// Do not retain previous-role records in hidden DOM on a shared school device.
+function clearWorkspaceSurface(){
+  directoryController.cancel();peopleController.cancel();documentsController.cancel();actionController.cancel();programsController.cancel();expansionController.cancel();
+  $("portal-content").replaceChildren();$("workspace-picker").replaceChildren();
+  $("sidebar-name").textContent="";$("sidebar-role").textContent="";
+  for(const id of ["directory-dialog","people-dialog","document-dialog","action-dialog","program-dialog","expansion-dialog"]){
+    const dialog=$(id);if(dialog.open)dialog.close();dialog.replaceChildren();
+  }
+}
 function loading(text = "Checking your Network access…") {
-  directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel(); programsController.cancel(); expansionController.cancel();
+  clearWorkspaceSurface();
   screen("initial-state");
   $("initial-state").querySelector("p").textContent = text;
 }
@@ -50,14 +59,14 @@ function errorText(code) {
   }
 }
 function accessMessage(user, title, description) {
-  appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel(); programsController.cancel(); expansionController.cancel();
+  appointments = []; selectedId = null; account = null; directoryFilter = null; clearWorkspaceSurface();
   screen("access-screen");
   $("access-title").textContent = title;
   $("access-description").textContent = description;
   $("access-email").textContent = user.email || "Authenticated account";
 }
 function signedOut() {
-  appointments = []; selectedId = null; account = null; currentPage = "overview"; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel(); programsController.cancel(); expansionController.cancel();
+  appointments = []; selectedId = null; account = null; currentPage = "overview"; directoryFilter = null; clearWorkspaceSurface();
   $("portal-content").replaceChildren();
   $("workspace-picker").replaceChildren();
   $("login-password").value = "";
@@ -70,7 +79,7 @@ async function loadAccess(user) {
   const sequence = ++requestSequence;
   if (!user) { signedOut(); return; }
   if (!user.emailVerified) {
-    appointments = []; selectedId = null; account = null; directoryFilter = null; directoryController.cancel(); peopleController.cancel(); documentsController.cancel(); actionController.cancel(); programsController.cancel(); expansionController.cancel();
+    appointments = []; selectedId = null; account = null; directoryFilter = null; clearWorkspaceSurface();
     screen("verification-screen");
     $("verification-email").textContent = user.email || "Authenticated account";
     message("verification-message","");
@@ -198,7 +207,7 @@ $("sign-in-form").addEventListener("submit",async event=>{
   event.preventDefault();
   const email=$("login-email").value.trim(),password=$("login-password").value;
   const btn=$("sign-in-button"); btn.disabled=true; message("auth-message","");
-  try { await signInWithEmailAndPassword(auth,email,password); $("login-password").value=""; }
+  try { await setPersistence(auth,browserSessionPersistence); await signInWithEmailAndPassword(auth,email,password); $("login-password").value=""; }
   catch(err) { message("auth-message",errorText(err.code),true); }
   finally { btn.disabled=false; }
 });
@@ -233,13 +242,13 @@ $("refresh-workspace").addEventListener("click",refreshAccess);
 $("workspace-picker").addEventListener("change",event=>{
   const id=event.target.value;
   if(!appointments.some(a=>a.id===id))return;
-  selectedId=id;currentPage="overview";directoryFilter=null;renderPortal();
+  clearWorkspaceSurface();selectedId=id;currentPage="overview";directoryFilter=null;renderPortal();
 });
 document.addEventListener("click",async event=>{
   const page=event.target.closest("[data-page]");
   if(page && !$("portal").hidden){event.preventDefault();navigate(page.dataset.page);return;}
   const switchButton=event.target.closest("[data-appointment]");
-  if(switchButton&&appointments.some(a=>a.id===switchButton.dataset.appointment)){selectedId=switchButton.dataset.appointment;currentPage="overview";directoryFilter=null;renderPortal();return;}
+  if(switchButton&&appointments.some(a=>a.id===switchButton.dataset.appointment)){const next=switchButton.dataset.appointment;clearWorkspaceSurface();selectedId=next;currentPage="overview";directoryFilter=null;renderPortal();return;}
   if(event.target.closest(".signout")){
     ++requestSequence;
     try{await signOut(auth);}catch{ if(auth.currentUser) await loadAccess(auth.currentUser); }
@@ -255,5 +264,5 @@ document.addEventListener("click",async event=>{
   }
 });
 onAuthStateChanged(auth,user=>loadAccess(user),()=>{
-  screen("login-screen");message("auth-message","The authentication service is unavailable. Try again later.",true);
+  signedOut();message("auth-message","The authentication service is unavailable. Try again later.",true);
 });

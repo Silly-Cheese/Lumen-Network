@@ -5,3 +5,10 @@ firebase-debug.log*
 .env.*
 *service-account*.json
 *serviceAccount*.json
+firebase-debug.*.log
+firestore-debug.log
+ui-debug.log
+*.local
+playwright-report/
+test-results/
+service-account.json

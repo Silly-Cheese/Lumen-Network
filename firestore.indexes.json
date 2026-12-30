@@ -1,0 +1,21 @@
+{
+  "indexes": [],
+  "fieldOverrides": [
+    {"collectionGroup":"networkEstablishmentApplications","fieldPath":"fields","indexes":[]},
+    {"collectionGroup":"networkEstablishmentApplications","fieldPath":"submissionDigest","indexes":[]},
+    {"collectionGroup":"networkEstablishmentApplications","fieldPath":"reviewNote","indexes":[]},
+    {"collectionGroup":"networkEstablishmentApplications","fieldPath":"decisionNote","indexes":[]},
+    {"collectionGroup":"networkInvitations","fieldPath":"email","indexes":[]},
+    {"collectionGroup":"networkInvitations","fieldPath":"displayName","indexes":[]},
+    {"collectionGroup":"networkDocuments","fieldPath":"current","indexes":[]},
+    {"collectionGroup":"networkDocuments","fieldPath":"shared","indexes":[]},
+    {"collectionGroup":"networkDocuments","fieldPath":"sharedReviewNote","indexes":[]},
+    {"collectionGroup":"networkRequests","fieldPath":"fields","indexes":[]},
+    {"collectionGroup":"networkAnnouncements","fieldPath":"fields","indexes":[]},
+    {"collectionGroup":"networkInitiatives","fieldPath":"fields","indexes":[]},
+    {"collectionGroup":"networkPublicProfiles","fieldPath":"fields","indexes":[]},
+    {"collectionGroup":"networkPublicProfiles","fieldPath":"identity","indexes":[]},
+    {"collectionGroup":"networkPublicProfiles","fieldPath":"reviewNote","indexes":[]},
+    {"collectionGroup":"networkAuditLogs","fieldPath":"details","indexes":[]}
+  ]
+}

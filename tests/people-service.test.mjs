@@ -109,3 +109,33 @@ test("invitation setup dispatch protects scope/version and never persists creden
  assert.equal((await read("invitations",{},"dr","district-d1")).items.length,0);
  await reject(write("prepareEmail",{invitationId:id},"dr","district-d1"),"permission-denied");
 });
+
+test("Network and district invitation history never exposes ordinary member identities",async()=>{
+ const {db,invite,read,write}=fixture();
+ await invite("faculty_representative","c1","faculty",0);
+ await invite("district_representative","d1","dr",1);
+ await write("createMembers",{chapterId:"c1",members:[row("Local Student")]}, "faculty",faculty);
+ const member=(await read("members",{chapterId:"c1"},"faculty",faculty)).items[0];
+ const result=await invite("member","c1","student-private",member.version,"faculty",faculty,{memberId:member.id});
+ const local=await read("invitations",{},"faculty",faculty);
+ assert.ok(local.items.some(x=>x.id===result.invitationId));
+ assert.ok(!(await read("invitations",{})).items.some(x=>x.id===result.invitationId));
+ assert.ok(!(await read("invitations",{},"dr","district-d1")).items.some(x=>x.id===result.invitationId));
+ await reject(write("prepareEmail",{invitationId:result.invitationId}),"permission-denied");
+ assert.equal(db.rows.get("networkInvitations/"+result.invitationId).role,"member");
+});
+
+test("invitation attempts reserve quota before the external Auth side effect, even if a later grant is denied",async()=>{
+ const {db,users,invite,created}=fixture();
+ const day=new Date().toISOString().slice(0,10);
+ db.rows.set("networkInvitationLimits/admin",{day,count:29});
+ // Existing Auth account is suspended in Network; second transaction denies,
+ // but the attempt still consumes quota before any further Auth operation.
+ users.set("suspended@example.test",{uid:"suspended",email:"suspended@example.test",emailVerified:true,disabled:false});
+ db.rows.set("networkAccounts/suspended",{status:"suspended",displayName:"Suspended"});
+ await reject(invite("faculty_representative","c1","suspended",0),"failed-precondition");
+ assert.equal(db.rows.get("networkInvitationLimits/admin").count,30);
+ await reject(invite("faculty_representative","c1","rate-limited",0),"resource-exhausted");
+ assert.ok(!created.includes("rate-limited"));
+ assert.ok(!db.rows.has("networkChapters/c1/leadership/faculty_representative"));
+});

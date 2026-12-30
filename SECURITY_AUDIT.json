@@ -1,0 +1,42 @@
+{
+  "score": 4,
+  "summary": "Provisional static-source assessment of the direct Firestore rules, not a certified security score. The rules permit only verified owner reads on the account document and the active owner's appointment collection. All client creates, updates and deletes are denied, as are all other collection paths. Protected callable authorization is separate from rules because the Admin SDK bypasses rules. Real emulator compilation and production configuration verification are required before use.",
+  "findings": [
+    {
+      "check": "Public list, cross-owner access, ownership hijacking, schema pollution, privilege escalation, orphaned subcollection access and create/update bypass",
+      "severity": "minor",
+      "issue": "No direct-rule grant found for these operations in source review; the verified owner can read their own account status and, if active, their own appointments only. Actual emulator assertions and rule compilation are required to confirm this behavior.",
+      "recommendation": "Run the isolated security-rule suite before deployment and retain default-deny behavior. No operational collection, including approved public profiles, should have a direct web read grant."
+    },
+    {
+      "check": "Admin SDK authority, server validation and invitation privacy",
+      "severity": "moderate",
+      "issue": "Generation 7 oversight invitation history exposed ordinary member invitation metadata. Concurrent attempts could reach the external Auth operation before a successful Firestore grant consumed the quota. Generation 8 filters invitations by actual appointing authority and reserves attempt quota first; added regressions pass.",
+      "recommendation": "Run actual callable integration tests, verify invitation dispatch and inspect scope permissions with synthetic accounts. Keep roster and finance permissions local; never expose Admin SDK credentials."
+    },
+    {
+      "check": "Authentication revocation and shared devices",
+      "severity": "moderate",
+      "issue": "Disabling an Auth account alone does not instantly invalidate every existing ID token. Session persistence and cleanup reduce stale UI exposure but cannot erase information already viewed.",
+      "recommendation": "Suspend the Network account document immediately on access removal, release relevant canonical appointments, then disable/revoke Auth credentials as appropriate. Use individual accounts and explicit sign-out. Test revocation using an existing token."
+    },
+    {
+      "check": "Public intake and resource exhaustion",
+      "severity": "moderate",
+      "issue": "App Check and daily submission limits reduce abuse but cannot prove an applicant's adult authority or prevent all load. Public directory reads are intentionally unauthenticated callable projections. Function instance limits are not a billing ceiling.",
+      "recommendation": "Keep intake closed while setting up App Check. Verify adult school consent and work contact before establishing chapters; monitor traffic, errors, quotas, billing and index builds. Obtain owner authorization for any billable plan."
+    },
+    {
+      "check": "Document links, school record privacy and retention",
+      "severity": "moderate",
+      "issue": "External document access is controlled by document providers. Public profile snapshots can remain outdated until re-submitted, and portal redaction does not remove external copies or backups. The Network is not a formal school records policy.",
+      "recommendation": "Obtain school permission, minimize student data, restrict document provider sharing, review retention and public privacy practices, and pilot with synthetic data before adding actual records."
+    },
+    {
+      "check": "Frontend CSP and deployment",
+      "severity": "minor",
+      "issue": "CSP is delivered as HTML meta policy, not response headers. The local environment cannot run Chromium or install/authenticate the Firebase CLI, so real SDK and rule enforcement have not been verified here.",
+      "recommendation": "Run the CI/local emulator and browser suites. Verify real GitHub Pages origin, Firebase SDK imports, App Check and allowed domains before publishing or opening intake."
+    }
+  ]
+}
