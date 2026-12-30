@@ -1,3 +1,4 @@
+import { loadPrincipal } from "./access.mjs";
 import { DomainError, fail, safeId, checkedRecord, assertVersion, districtInput, chapterInput, repEmail, verifiedUid, assertAppointment, assertManager, assertAssignedDistrict, assertDestination, assertArchiveAllowed, drAppointmentId, isMatchingDRAppointment, directoryRequest } from "./domain.mjs";
 
 export function createDirectoryService({db, getAuth, FieldPath, FieldValue}) {
@@ -12,17 +13,7 @@ function requireDoc(snapshot,label){
   if(!snapshot.exists)fail("not-found",label+" could not be found.");
   return snapshot.data();
 }
-async function principal(tx, auth, appointmentId){
-  const uid=verifiedUid(auth), aid=safeId(appointmentId,"Appointment");
-  const accountRef=accounts.doc(uid);
-  const [a,p]=await Promise.all([tx.get(accountRef),tx.get(accountRef.collection("appointments").doc(aid))]);
-  const authority=assertAppointment(a.exists?a.data():null,p.exists?p.data():null,aid);
-  if(authority.scope==="district"){
-    const d=await tx.get(directory.doc(authority.scopeId));
-    assertAssignedDistrict(authority,d.exists?d.data():null,uid);
-  }
-  return {...authority,uid,appointmentId:aid};
-}
+const principal=(tx,auth,appointmentId)=>loadPrincipal(tx,db,auth,appointmentId);
 function writeAudit(tx, actor, action, entity, id, fields){
   tx.create(audit.doc(),{actorUid:actor.uid,appointmentId:actor.appointmentId,role:actor.role,action,entity,entityId:id,details:fields,createdAt:ts()});
 }

@@ -1,6 +1,6 @@
 # Lumen Network
 
-Generation 2 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
+Generation 3 — standalone Network portal with invitation-only access, Firebase Authentication, Firestore, and Cloud Functions, intended for GitHub Pages. This Firebase project is **separate from Lumen Connect**.
 
 ## What is implemented
 
@@ -18,7 +18,7 @@ Generation 2 adds server-backed directory management (not deployed yet):
 - Read-only scoped directory views for DR and chapter appointments.
 - Paginated directory lists, optimistic record versions, validation, archive safeguards, and audit entries.
 
-Document review, membership, committee, meeting, service, finance, and initiative workflows remain future generations. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
+Generation 3 adds appointment-based leadership, invitation-only account provisioning, four standing committees, and optional-account membership registers. Document review, meeting records, service, finance, and initiative workflows remain future generations. **All Firebase setups, rule deployments, Functions deployments and GitHub Pages activation are deferred until Generation 8.**
 
 ## Activation steps — Generation 8 only (do not deploy yet)
 
@@ -64,7 +64,7 @@ Review Firebase's public client API key restrictions; the web configuration is n
 
 5. From the portal's sign-in screen, use Forgot password to choose a password, sign in, and verify your email before opening the workspace.
 
-The console is the initial trusted account provisioning mechanism. Normal clients cannot create Network accounts or directly change role/status documents. Generation 2 permits the executive administrator or director to assign/release DR appointments through the protected directory function; the target must have an existing active Network account. Do not store passwords in Firestore. Broader account invitations will be implemented in a later release.
+Only bootstrap the executive administrator manually. After activation, use Invitations to appoint the Director of Chapter Operations, and the directory to invite/assign DRs. Invite chapter leaders through People & leadership. The protected server creates a Firebase Auth account when necessary and assigns a scoped appointment; direct client writes remain denied. Do not store passwords in Firestore. For a new account, request a setup email in Invitations; its recipient sets a password, signs in, and verifies their email. Existing verified accounts use their existing credentials.
 
 ### 3. GitHub Pages
 
@@ -95,7 +95,7 @@ For network appointments, `scopeId` must be `network`. District/chapter appointm
 Use a current Node.js version (22 recommended):
 
 ```powershell
-node --test tests/appointments.test.mjs tests/directory.test.mjs tests/directory-service.test.mjs
+npm.cmd --prefix functions test
 ```
 
 For frontend preview, serve the `docs` directory over HTTP (for example, `python -m http.server 8000 --directory docs`); opening index.html directly with file:// will not load modules correctly. Ensure localhost is authorized in Firebase if you intend to use it for testing.
@@ -128,7 +128,7 @@ The existing Firestore rules intentionally continue to deny direct client access
 
 1. Account and authentication foundation — complete in code.
 2. District and chapter management — complete in code.
-3. Leadership appointments, invitation management, committees and membership registers.
+3. Leadership appointments, invitation management, committees and membership registers — complete in code.
 4. Linked Document Center, bylaws, meeting minutes and revision tracking.
 5. Service Request Center, Action Center, escalation and communications.
 6. Initiatives, optional school-held contributions and impact records.
@@ -136,3 +136,35 @@ The existing Firestore rules intentionally continue to deny direct client access
 8. Final integration, Academy/impact portfolio work as feasible, end-to-end validation, Firebase setup and deployment, and GitHub Pages activation.
 
 Cloud Functions deployment requires a compatible Firebase billing configuration; review pricing, budgets, and production runtime configuration at final rollout. No billing or cloud resources are created in this generation.
+
+
+## Generation 3: People & leadership
+
+### Scoped appointments
+- The executive administrator appoints or releases the Director of Chapter Operations.
+- The executive administrator and director appoint or release District Representatives. DRs can appoint or release chapter leaders only in their assigned district.
+- Faculty Representatives appoint or release the student representative, deputy and committee officers. Student Representatives appoint or release deputies and committee officers. Neither can appoint themselves to another local position.
+- Chapter leadership has one slot per position: Faculty Representative, Student Representative, Deputy Student Representative, and four standing committee officers (Community Outreach, International Affairs, Finance & Development, Membership & Engagement). Committees do not require elections or renewals.
+- Releases and replacements revoke only the matching appointment, not the person's account or unrelated appointments. The authoritative slot is checked on every operational call; only an executive bootstrap is provisioned manually.
+
+### Account invitations and registers
+Inviting a person assigns a scope-specific appointment, not a public signup or an election. New Auth users receive a randomly generated password that is never exposed or stored in Firestore. The inviter can explicitly request a Firebase password-reset email for password setup. The UI records whether Firebase's request succeeded; it cannot confirm inbox delivery. Requests are limited to 30 invitations per actor per UTC day and one email request per invitation per minute on the server (Firebase also applies its own Auth quotas). If an Auth user is created but the subsequent Firestore transaction fails, the user has no Network appointment from that attempt; the administrator may retry. If an account already has verified credentials, send a separate personal notification to let the recipient know they have a new appointment.
+
+Membership is a separate local register. Names, optional grades 9–12, committee membership and active/departed/graduated status are entered individually or in batches of up to 50. Optional member accounts can be linked or released; graduating or departing revokes the linked member appointment but retains the register record. No school dues are collected, no member account is mandatory, and no service-hour quotas or renewals are imposed. Leadership and roster records are independent: appointing an officer does not automatically add a student to the membership register.
+
+Faculty/student representatives, deputies and membership officers can manage their own chapter's register. Other committee officers see only active students in their committee; member accounts can view only their own record. Network and district personnel see chapter aggregate counts and leadership, not named student registers. Local invitations are scoped to the creator's current appointment and authorized chapter/district. Only share invitation access with authorized personnel, and verify addresses before sending emails.
+
+### Server-only operational collections
+
+| Collection | Purpose |
+| --- | --- |
+| networkSettings/chapterOperationsDirector | Director singleton position |
+| networkChapters/{chapterId}/leadership/{role} | Current leadership appointment and optimistic version |
+| networkChapters/{chapterId}/members/{memberId} | Private chapter register, optional account link, status and version |
+| networkChapterMetrics/{chapterId} | Transactional aggregate membership and committee counts |
+| networkInvitations/{id} | Invitation metadata and reset-request status; no raw passwords or reset tokens |
+| networkInvitationLimits/{uid} | Server-side invitation rate tracking |
+
+The new callables are `networkPeople` and `networkManagePeople`. Firestore rules remain unchanged and deny direct access to these collections. The existing district assignment action still supports attaching an existing active account. New invitation setup is a separate, explicit step.
+
+Tests use a stand-in for Firestore and Auth, not the Firebase emulator. Before real student records or invitations are entered, Generation 8 must validate actual Firebase authorization, indexes, email delivery, quotas, student-record privacy, and browser workflows. No resources, rules, Auth accounts, email requests, or hosting have been deployed in this generation.

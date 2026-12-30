@@ -4,9 +4,12 @@ import { getFirestore, FieldPath, FieldValue } from "firebase-admin/firestore";
 import { onCall, HttpsError } from "firebase-functions/v2/https";
 import { DomainError } from "./domain.mjs";
 import { createDirectoryService } from "./service.mjs";
+import { createPeopleService } from "./people-service.mjs";
 
 initializeApp();
-const service=createDirectoryService({db:getFirestore(),getAuth,FieldPath,FieldValue});
+const deps={db:getFirestore(),getAuth,FieldPath,FieldValue};
+const service=createDirectoryService(deps);
+const people=createPeopleService(deps);
 const OPTIONS={region:"us-central1",maxInstances:10,timeoutSeconds:30};
 function callable(handler){
   return onCall(OPTIONS,async req=>{
@@ -22,3 +25,6 @@ function callable(handler){
 }
 export const networkDirectory=callable(service.listDirectory);
 export const networkManageDirectory=callable(service.manageDirectory);
+
+export const networkPeople=callable(people.readPeople);
+export const networkManagePeople=callable(people.writePeople);
